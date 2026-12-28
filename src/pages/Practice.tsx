@@ -3,6 +3,7 @@ import { Bird, Sparkle, SplitCta, vars } from '../components/ui'
 import { canSpeak, speak, trill } from '../sound'
 import { useRecorder } from '../practice/recorder'
 import { score, type Label } from '../practice/score'
+import { addedChild } from '../practice/store'
 import { sessions, tips, type Session, type Word } from '../practice/words'
 
 const fills = ['orange', 'sky', 'pink', 'lilac']
@@ -196,7 +197,7 @@ function Game({ session }: { session: Session }) {
       </ul>
       <div className="play">
         <div className="play__card" key={word.word} style={vars({ '--fill': `var(--color-${fills[index % fills.length]})` })}>
-          <img className="play__art" src={`/art/${word.word}.webp`} alt="" width="256" height="256" />
+          <img className="play__art" src={`/art/${word.art}.webp`} alt="" width="256" height="256" />
           <p className="play__word">{word.word}</p>
           {phase === 'correct' && <img className="play__star" src="/art/star.webp" alt="" width="256" height="256" />}
         </div>
@@ -225,7 +226,7 @@ function Game({ session }: { session: Session }) {
           </div>
         </div>
       </div>
-      {words[index + 1] && <link rel="preload" as="image" href={`/art/${words[index + 1].word}.webp`} />}
+      {words[index + 1] && <link rel="preload" as="image" href={`/art/${words[index + 1].art}.webp`} />}
       <dialog ref={dialog} className="dialog" aria-labelledby="stop-title">
         <h2 id="stop-title">Do you want to stop now?</h2>
         <p>You have said {all.length} of {words.length} words. You will start from the first word next time.</p>
@@ -240,7 +241,8 @@ function Game({ session }: { session: Session }) {
 
 export function Practice({ code }: { code: string }) {
   useEffect(() => { document.title = 'Practice | Trill' }, [])
-  const session = Object.hasOwn(sessions, code) ? sessions[code] : undefined
+  const added = addedChild(code)
+  const session: Session | undefined = Object.hasOwn(sessions, code) ? sessions[code] : added && { ...added, days: 0, words: [] }
   if (new URLSearchParams(location.search).get('state') === 'waking') return (
     <Shell>
       <div className="notice" role="status">
