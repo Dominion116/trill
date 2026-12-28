@@ -58,7 +58,7 @@ export function Docs() {
           <section id="stored" aria-labelledby="stored-t">
             <h2 id="stored-t">Trill stores very little, and you can see all of it here.</h2>
             <Rows head={['What', 'Why', 'How long']} rows={stored} />
-            <p>Everything is kept on one server that belongs to the practice. Two outside services are used. Deepgram turns each clip into text and reads the tips aloud, and it may not keep the clips or train on them. Box holds the weekly reports, which have a nickname, scores and the therapist’s note, but no recordings.</p>
+            <p>Everything is kept on one server that belongs to the practice. Two outside services are used. Deepgram turns each clip into text and gives Trill its voice, and it may not keep the clips or train on them. Box holds the weekly reports, which have a nickname, scores and the therapist’s note, but no recordings.</p>
             <p>Our own demonstrations never use a child’s voice. An adult imitates the errors instead.</p>
           </section>
 

@@ -183,7 +183,7 @@ function Board() {
             </h1>
             {practice.demo && (
               <p className="caseload__note">
-                This is your own copy of a sample practice. The children and scores are made up{canSpeak && ', and your browser reads the sample tries aloud'}.{' '}
+                This is your own copy of a sample practice. The children and scores are made up{canSpeak && ', and a computer voice reads the sample tries aloud'}.{' '}
                 <button type="button" className="text-btn" onClick={reset} disabled={resetting}>{resetting ? 'Resetting the sample' : 'Reset the sample'}</button>
               </p>
             )}

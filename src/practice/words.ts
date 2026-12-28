@@ -67,6 +67,12 @@ const mixed: Word[] = [
   pick('s', 'sea'), pick('r', 'rock'), pick('k', 'car'), pick('sh', 'shell'), pick('k', 'corn'),
 ]
 
+/** Words that anyone may hear, because they are on the public pages or in the built-in lists. */
+export const knownWords = new Set([
+  'rabbit', 'fish', 'lion', 'thumb', 'cup',
+  ...soundNames.flatMap((s) => positions.flatMap((p) => builtIn(s, p))).flatMap((w) => [w.word, w.pair]),
+])
+
 /** A session has ten words at most. */
 export const LIMIT = 10
 export const wordsFor = (c: Pick<ChildRecord, 'sound' | 'position' | 'lists'>) =>

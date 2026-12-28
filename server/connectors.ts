@@ -48,8 +48,11 @@ export async function listen(clip: Buffer, type: string, terms: string[] = []): 
   return { transcript: best?.transcript ?? '', confidence: best?.confidence ?? 0 }
 }
 
-/** Reads a sentence aloud and gives back an MP3. */
+/** The voice that Trill speaks with. Changing it makes every line again. */
+export const VOICE = 'flux-heather-en'
+
+/** Reads a line aloud and gives back an MP3. */
 export async function speak(text: string): Promise<Buffer<ArrayBuffer>> {
-  const res = await deepgram(`/v1/speak?${new URLSearchParams({ model: 'aura-2-thalia-en', ...optOut })}`, 'application/json', JSON.stringify({ text }))
+  const res = await deepgram(`/v2/speak?${new URLSearchParams({ model: VOICE, ...optOut })}`, 'application/json', JSON.stringify({ text }))
   return Buffer.from(await res.arrayBuffer())
 }

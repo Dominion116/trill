@@ -15,7 +15,7 @@ const deepgram = createServer((req, res) => {
   calls++
   req.resume().on('end', () => {
     res.writeHead(status, { 'content-type': 'application/json' })
-    res.end(req.url!.startsWith('/v1/speak') ? 'mp3' : JSON.stringify({ results: { channels: [{ alternatives: [{ transcript: says, confidence: 0.9 }] }] } }))
+    res.end(req.url!.startsWith('/v2/speak') ? 'mp3' : JSON.stringify({ results: { channels: [{ alternatives: [{ transcript: says, confidence: 0.9 }] }] } }))
   })
 })
 /** A stand-in for Box that keeps names and contents, and refuses a name that is taken. */
@@ -161,11 +161,16 @@ test('speech is made once, and only for messages that Trill knows', async () => 
   const { guest } = await demo()
   const say = (q: string) => app.inject(`/api/session/${guest}/say?${q}`)
   const from = calls
-  assert.equal((await say('word=key&phase=slip&last=0')).body, 'mp3')
-  assert.equal((await say('word=key&phase=slip&last=0')).statusCode, 200)
+  assert.equal((await say('line=slip&word=key')).body, 'mp3')
+  assert.equal((await say('line=slip&word=key')).statusCode, 200)
   assert.equal(calls, from + 1)
-  assert.equal((await say('word=anything&phase=slip')).statusCode, 404)
-  assert.equal((await say('word=key&phase=correct')).statusCode, 404)
+  for (const q of ['line=slip&word=anything', 'line=slip', 'line=anything', 'line=done&stars=11', 'line=done&stars=1.5']) assert.equal((await say(q)).statusCode, 404, q)
+  assert.equal((await say('line=done&stars=10')).statusCode, 200)
+  assert.equal((await app.inject('/api/word/ring')).statusCode, 200)
+  assert.equal((await app.inject('/api/word/anything')).statusCode, 404)
+  const made = calls
+  await Promise.all([say('line=hello'), say('line=hello')])
+  assert.equal(calls, made + 1, 'two people who ask at once share one line')
 })
 
 test('a failure at Deepgram is retried once, saves nothing and hides the detail', async () => {

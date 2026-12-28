@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { pairs } from '../content'
-import { speak } from '../sound'
+import { sayWord } from '../sound'
 import { useOneShot, vars } from './ui'
 
 /** A sample of the scoring. The answers are set in advance and no microphone is used. */
@@ -10,7 +10,7 @@ export function PairGame() {
   const [bouncing, bounce] = useOneShot('is-bouncing', 700)
   const right = said === pair.target
 
-  const choose = (word: string) => { setSaid(word); bounce(); speak(word) }
+  const choose = (word: string) => { setSaid(word); bounce(); sayWord(word) }
 
   return (
     <div className="pair">
