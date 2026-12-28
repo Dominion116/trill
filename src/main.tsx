@@ -12,15 +12,23 @@ import { Design } from './pages/Design'
 import { Practice } from './pages/Practice'
 import { Entry } from './pages/Entry'
 import { Therapist } from './pages/Therapist'
+import { Child } from './pages/Child'
+import { Parent } from './pages/Parent'
+import { Docs } from './pages/Docs'
 import { NotFound } from './pages/NotFound'
 
 const path = location.pathname.replace(/\/+$/, '') || '/'
-const practice = path.match(/^\/app\/practice\/([\w-]+)$/)
+const [, practice] = path.match(/^\/app\/practice\/([\w-]+)$/) ?? []
+const [, parent] = path.match(/^\/app\/parent\/([\w-]+)$/) ?? []
+const [, child] = path.match(/^\/app\/therapist\/child\/([\w-]+)$/) ?? []
 const page = path === '/' ? <Landing />
   : path === '/design' ? <Design />
   : path === '/app' ? <Entry />
   : path === '/app/therapist' ? <Therapist />
-  : practice ? <Practice code={practice[1]} />
+  : path === '/docs' ? <Docs />
+  : child ? <Child code={child} />
+  : parent ? <Parent code={parent} />
+  : practice ? <Practice code={practice} />
   : <NotFound />
 
 createRoot(document.getElementById('root')!).render(<StrictMode>{page}</StrictMode>)

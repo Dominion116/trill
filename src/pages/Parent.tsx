@@ -1,0 +1,80 @@
+import { useEffect } from 'react'
+import { count } from '../components/caseload'
+import { Sparkle, SplitCta, vars } from '../components/ui'
+import { useChild } from '../practice/store'
+import { tips } from '../practice/words'
+
+export function Parent({ code }: { code: string }) {
+  const child = useChild(code)
+  useEffect(() => { document.title = child ? `${child.name}’s week | Trill` : 'Weekly summary | Trill' }, [child])
+  const best = child?.week.reduce((a, b) => (b.clear > a.clear ? b : a))
+  return (
+    <div className="frame">
+      <div className="sheet app-sheet">
+        <header className="site-header"><div className="site-header__bar">
+          <a className="logo" href="/" aria-label="Trill home page">Trill</a>
+          {child && <a className="btn btn--outline" href={`/app/practice/${code}`}>Start practising</a>}
+        </div></header>
+        {!child ? (
+          <main className="wrap blank app-missing">
+            <img src="/art/key.webp" alt="" width="256" height="256" />
+            <h1 className="section-title">This summary link does not work.</h1>
+            <p className="lede">Check that the whole link was copied, or ask your therapist to send a new one.</p>
+            <SplitCta href="/">Go to the home page</SplitCta>
+          </main>
+        ) : !child.said ? (
+          <main className="wrap blank app-missing">
+            <img src="/art/bird.webp" alt="" width="256" height="256" />
+            <h1 className="section-title">{child.name} has not practised yet.</h1>
+            <p className="lede">The first session takes a few minutes. Find a quiet place, and stay close by to help with the microphone.</p>
+            <SplitCta href={`/app/practice/${code}`}>Start the first session</SplitCta>
+          </main>
+        ) : (
+          <main className="wrap parent">
+            <section className="parent__hero">
+              <Sparkle size={40} at={{ insetInlineEnd: '6%', insetBlockStart: '10%' }} />
+              <h1 className="section-title">{child.name} practised on {count(child.days).toLowerCase()} {child.days === 1 ? 'day' : 'days'} this week.</h1>
+              <p className="lede">{child.name} said {child.said} words, and {child.clear} of them were clear.
+                {child.days > 1 && best && ` The best day was ${best.day}, with ${best.clear} clear words out of ten.`}</p>
+              <ul className="parent__days">
+                {child.week.map((d) => (
+                  <li key={d.day} className={d.said ? 'is-done' : ''}>
+                    <span className="parent__face">{d.said > 0 && <img src="/art/star.webp" alt="" width="256" height="256" />}</span>
+                    <span aria-hidden="true">{d.day.slice(0, 3)}</span>
+                    <span className="sr-only">{d.day}: {d.said ? 'practised' : 'no practice'}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="muted">A star means that {child.name} finished a session that day. This is sample data.</p>
+            </section>
+            <div className="parent__cards">
+              <section className="parent__card" style={vars({ '--fill': 'var(--color-orange)' })}>
+                <img src="/art/mouth.webp" alt="" width="256" height="256" />
+                <h2>This week’s sound is {child.sound}.</h2>
+                <p>{child.name} is practising it {child.position} of words. The tip to remember is this: {tips[child.sound].charAt(0).toLowerCase() + tips[child.sound].slice(1)}</p>
+              </section>
+              <section className="parent__card" style={vars({ '--fill': 'var(--color-sky)' })}>
+                <img src="/art/house.webp" alt="" width="256" height="256" />
+                <h2>You can help in small ways.</h2>
+                <p>Choose the same quiet time each day and praise the effort. If a word goes wrong, say it clearly yourself and move on.</p>
+              </section>
+              <section className="parent__card" style={vars({ '--fill': 'var(--color-pink)' })}>
+                <img src="/art/headphone.webp" alt="" width="256" height="256" />
+                <h2>The therapist hears the hard words.</h2>
+                <p>Only tries that went wrong are kept for the therapist. They are deleted once heard, or after 30 days.</p>
+              </section>
+            </div>
+            <section className="try-self">
+              <img src="/art/mic.webp" alt="" width="256" height="256" />
+              <div>
+                <h2>{child.lastDays === 0 ? `${child.name} has already practised today.` : `${child.name} has not practised today.`}</h2>
+                <p>{child.lastDays === 0 ? 'You are welcome to do another session.' : 'A session has up to ten words and takes a few minutes.'}</p>
+              </div>
+              <SplitCta href={`/app/practice/${code}`}>Start practising</SplitCta>
+            </section>
+          </main>
+        )}
+      </div>
+    </div>
+  )
+}
