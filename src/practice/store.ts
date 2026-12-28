@@ -55,6 +55,13 @@ export const addChild = async (name: string, sound: string, position: Position) 
   await load()
   return code
 }
+/** Files the report in Box, after any change to the note has been saved. */
+export async function fileReport(code: string) {
+  flush()
+  await sending
+  const { filedAt } = await api<{ filedAt: number }>(`/children/${code}/report?zone=${encodeURIComponent(zone)}`, 'POST')
+  setChildren((all) => all.map((c) => (c.code === code ? { ...c, filedAt } : c)))
+}
 export const removeChild = (code: string) => save(api(`/children/${code}`, 'DELETE'))
 
 const gone = new Map<string, { code: string; at: number; flag: ChildRecord['flags'][number] }>()

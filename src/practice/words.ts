@@ -13,6 +13,8 @@ export type ChildRecord = {
   lastDays: number | null
   /** The last seven days, ending today. */
   week: Day[]; flags: Flag[]
+  /** When the last report was filed in Box, and whether this child's report can be filed at all. */
+  filedAt: number | null; canFile: boolean
 }
 export type PracticeRecord = { name: string; demo: boolean; children: ChildRecord[] }
 

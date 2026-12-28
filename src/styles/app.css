@@ -167,7 +167,7 @@
   html { background: none; }
   .frame { padding: 0; }
   .sheet, .app-sheet { min-height: 0; overflow: visible; }
-  .site-header, .toast-region, .skip-link, .child > :not(:has(.report)), .block-head, .card-block > .muted, .field textarea { display: none !important; }
+  .site-header, .toast-region, .skip-link, .child > :not(:has(.report)), .block-head, .report-status, .card-block > .muted, .field textarea { display: none !important; }
   .child, .report { padding: 0; border: 0; margin: 0; }
   .card-block { margin: 0; }
   .report__printed { display: block; white-space: pre-wrap; }
@@ -194,9 +194,7 @@
 .docs { padding-block: 48px var(--space-section); }
 .docs > * { max-width: 760px; margin-inline: auto; }
 .docs__title { font-size: var(--text-section); line-height: 1.12; letter-spacing: -0.03em; }
-.docs__now { background: var(--color-orange); border-radius: 24px; padding: 24px; margin-block-start: 32px; }
 .docs h2 { font-size: var(--text-title-lg); line-height: 1.25; letter-spacing: -0.02em; margin-block-end: 12px; }
-.docs__now h2 { font-size: var(--text-title); margin-block-end: 6px; }
 .docs section { padding-block-start: 64px; }
 .docs section > * + p, .docs section > * + pre, .docs section > * + table { margin-block-start: 16px; }
 .docs__steps { counter-reset: s; display: grid; }
@@ -215,3 +213,6 @@
 }
 
 .unsaved { background: var(--color-ink); color: var(--color-canvas); border-radius: 16px; padding: 12px 20px; margin-block-start: 12px; }
+.report-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.report-status:not(:empty) { margin-block-start: 12px; }
+.report-status a { text-decoration: underline; text-underline-offset: 3px; }

@@ -7,6 +7,7 @@ import { after, before, mock, test } from 'node:test'
 import type { PracticeRecord } from '../src/practice/words.ts'
 import { buildApp } from './app.ts'
 import { openStore, type Store } from './db.ts'
+import { fileEveryReport } from './filing.ts'
 
 let says = 'key', status = 200, calls = 0
 const deepgram = createServer((req, res) => {
@@ -16,16 +17,37 @@ const deepgram = createServer((req, res) => {
     res.end(req.url!.startsWith('/v1/speak') ? 'mp3' : JSON.stringify({ results: { channels: [{ alternatives: [{ transcript: says, confidence: 0.9 }] }] } }))
   })
 })
+/** A stand-in for Box that keeps names and contents, and refuses a name that is taken. */
+const box = new Map<string, { name: string; parent: string; body: string }>()
+const boxServer = createServer((req, res) => {
+  const parts: Buffer[] = []
+  req.on('data', (d) => parts.push(d)).on('end', () => {
+    const body = Buffer.concat(parts).toString('latin1'), send = (code: number, out: object) => { res.writeHead(code); res.end(JSON.stringify(out)) }
+    const [, version] = req.url!.match(/^\/upload\/files\/(\d+)\/content$/) ?? [], [, wanted] = req.url!.match(/^\/2\.0\/files\/(\d+)\/content$/) ?? []
+    if (wanted) return box.has(wanted) ? res.end(Buffer.from(box.get(wanted)!.body, 'latin1')) : send(404, {})
+    if (version) return box.has(version) ? (box.get(version)!.body = body, send(201, { entries: [{ id: version }] })) : send(404, {})
+    const { name, parent } = JSON.parse(Buffer.from(body, 'latin1').toString('utf8').match(/\{"name".*\}/)![0])
+    const same = [...box].find(([, f]) => f.name === name && f.parent === parent.id)
+    if (same) return send(409, { context_info: { conflicts: req.url === '/2.0/folders' ? [{ id: same[0] }] : { id: same[0] } } })
+    const id = String(box.size + 100)
+    box.set(id, { name, parent: parent.id, body })
+    send(201, { id, entries: [{ id }] })
+  })
+})
+const names = () => [...box.values()].map((f) => f.name)
+
 let store: Store, app: Awaited<ReturnType<typeof buildApp>>, data: string
 
 before(async () => {
   await new Promise<void>((r) => deepgram.listen(0, r))
   process.env.TRILL_DEEPGRAM_URL = `http://localhost:${(deepgram.address() as { port: number }).port}`
+  await new Promise<void>((r) => boxServer.listen(0, r))
+  process.env.TRILL_BOX_URL = `http://localhost:${(boxServer.address() as { port: number }).port}`
   data = await mkdtemp(join(tmpdir(), 'trill-'))
   store = openStore(data)
   app = await buildApp({ store, data, dist: join(import.meta.dirname, '..', 'public') })
 })
-after(async () => { await app.close(); store.close(); deepgram.close() })
+after(async () => { await app.close(); store.close(); deepgram.close(); boxServer.close() })
 
 const cookieOf = (r: { headers: Record<string, unknown> }) => String(r.headers['set-cookie']).split(';')[0]
 const demo = async () => { const r = await app.inject({ method: 'POST', url: '/api/demo' }); return { cookie: cookieOf(r), guest: r.json().guest as string } }
@@ -155,4 +177,38 @@ test('a failure at Deepgram is retried once, saves nothing and hides the detail'
   assert.equal(calls, from + 2)
   assert.equal((await practice(cookie)).children[3].lastDays, null)
   assert.equal((await clips()).length, kept)
+})
+
+const file = (cookie: string, code: string) => app.inject({ method: 'POST', url: `/api/children/${code}/report`, headers: { cookie } })
+
+test('the demo files only its made-up children, always over the same file', async () => {
+  box.clear()
+  const a = await demo(), b = await demo()
+  const [ada, , , guest] = (await practice(a.cookie)).children
+  assert.equal((await file(a.cookie, ada.code)).statusCode, 200)
+  assert.equal((await file(b.cookie, (await practice(b.cookie)).children[0].code)).statusCode, 200)
+  assert.deepEqual(names(), ['Trill reports', 'Songbird Speech Practice (demo)', 'Ada, sample report.pdf'])
+  says = 'key'; await attempt(guest.code)
+  assert.equal((await file(a.cookie, guest.code)).statusCode, 404)
+  assert.equal((await file(b.cookie, ada.code)).statusCode, 404, 'a report belongs to its own practice')
+  const copy = await app.inject({ url: `/api/children/${ada.code}/report`, headers: { cookie: a.cookie } })
+  assert.equal(copy.headers['content-type'], 'application/pdf')
+  assert.ok(copy.body.includes('%PDF'))
+})
+
+test('the weekly run files real practices, and never replaces another child’s report', async () => {
+  box.clear()
+  store.addPractice('Hill/Top', 'another passcode')
+  const id = store.findByPasscode('another passcode')!
+  const first = store.addChild(id, 'Ọlá', 'k', 'at the start')
+  store.addChild(id, 'Not yet', 'k', 'at the start')
+  says = 'key'; await attempt(first)
+  assert.deepEqual(await fileEveryReport(store), { filed: 1, failed: 0 })
+  assert.deepEqual(await fileEveryReport(store), { filed: 1, failed: 0 })
+  const report = names()[2]
+  assert.deepEqual([names().length, names()[1], report.startsWith('Ọlá, week ending ')], [3, 'Hill Top', true])
+  await store.removeChild(id, first)
+  await attempt(store.addChild(id, 'Ọlá', 'k', 'at the start'))
+  await fileEveryReport(store)
+  assert.deepEqual([names()[2], names()[3]], [report, report.replace('.pdf', ' (2).pdf')])
 })

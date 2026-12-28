@@ -12,6 +12,8 @@ if (!name || passcode.length < 10) {
   process.exit(1)
 }
 const store = openStore(process.env.TRILL_DATA ?? join(import.meta.dirname, '..', 'data'))
+// Two practices with one name would share a folder in Box.
+if (store.practiceNamed(name)) { console.error('Nothing was saved. That practice already exists.'); process.exit(1) }
 if (store.findByPasscode(passcode)) { console.error('Nothing was saved. Please choose a different passcode.'); process.exit(1) }
 store.addPractice(name, passcode)
 store.close()

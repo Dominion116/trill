@@ -25,7 +25,7 @@ export function openStore(dir: string) {
   mkdirSync(clips, { recursive: true, mode: 0o700 })
   const db = new DatabaseSync(join(dir, 'trill.db'))
   db.exec(`
-    PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA secure_delete = ON;
+    PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA secure_delete = ON;
     CREATE TABLE IF NOT EXISTS practices (id TEXT PRIMARY KEY, name TEXT NOT NULL, demo INTEGER NOT NULL, passcode TEXT, seen INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS logins (token TEXT PRIMARY KEY, practice TEXT NOT NULL REFERENCES practices ON DELETE CASCADE, expires INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS children (
@@ -35,10 +35,13 @@ export function openStore(dir: string) {
       id TEXT PRIMARY KEY, child TEXT NOT NULL REFERENCES children ON DELETE CASCADE, run TEXT NOT NULL, word TEXT NOT NULL,
       label TEXT NOT NULL, heard TEXT, at INTEGER NOT NULL, clip TEXT, sample INTEGER NOT NULL DEFAULT 0, reviewed INTEGER);
     CREATE INDEX IF NOT EXISTS tries_child ON tries (child, at);
+    CREATE TABLE IF NOT EXISTS filed (owner TEXT NOT NULL, week TEXT NOT NULL, file TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (owner, week));
     CREATE INDEX IF NOT EXISTS children_practice ON children (practice);
   `)
   const one = <T>(sql: string, ...args: (string | number | null)[]) => db.prepare(sql).get(...args) as T | undefined
   const all = <T>(sql: string, ...args: (string | number | null)[]) => db.prepare(sql).all(...args) as T[]
+  // Added after the first release, for the weekly reports.
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('practices') WHERE name = 'zone'").get()) db.exec("ALTER TABLE practices ADD COLUMN zone TEXT NOT NULL DEFAULT 'UTC'")
   const run = (sql: string, ...args: (string | number | null)[]) => Number(db.prepare(sql).run(...args).changes)
   const together = <T>(work: () => T): T => {
     db.exec('BEGIN')
@@ -87,6 +90,8 @@ export function openStore(dir: string) {
     ).map((t) => ({ id: t.id, day: dayName(t.at, zone), target: t.word, heard: t.heard, clip: !!t.clip }))
   }
 
+  const lastFiled = (owner: string) => one<{ file: string; at: number }>('SELECT file, at FROM filed WHERE owner = ? ORDER BY at DESC LIMIT 1', owner)
+
   function record(row: ChildRow, demo: boolean, zone: string): ChildRecord {
     const now = Date.now(), today = dayNumber(now, zone)
     // A word counts once in each session, and it is clear if any try at it was.
@@ -98,9 +103,12 @@ export function openStore(dir: string) {
       return { day: dayName(n * DAY, 'UTC'), clear: that.filter((w) => w.clear).length, said: that.length }
     })
     const last = one<{ at: number | null }>('SELECT MAX(at) AS at FROM tries WHERE child = ?', row.code)?.at
+    // In the demo, only the three made-up children can be filed, because a visitor can type any other name.
+    const canFile = !!last && (!demo || !!one('SELECT 1 FROM tries WHERE child = ? AND sample = 1', row.code))
     return {
       code: row.code, name: row.name, sound: row.sound, position: row.position, note: row.note, lists: JSON.parse(row.lists), guest: !!row.guest,
       lastDays: last ? today - dayNumber(last, zone) : null, week, flags: flags(row.code, demo, zone),
+      canFile, filedAt: canFile ? lastFiled(demo ? `demo:${row.name}` : row.code)?.at ?? null : null,
     }
   }
 
@@ -185,6 +193,7 @@ export function openStore(dir: string) {
     async removeChild(practice: string, id: string) {
       if (!mine(practice, id)) return false
       await dropClips('child', id)
+      run('DELETE FROM filed WHERE owner = ?', id)
       return run('DELETE FROM children WHERE code = ?', id) > 0
     },
     /** Marks a try as heard, or brings it back. False if it is not theirs or its clip has already gone. */
@@ -214,8 +223,16 @@ export function openStore(dir: string) {
     /** What a parent can see: the scores, without recordings or the therapist's note. */
     parent(id: string, zone: string): { demo: boolean; child: ChildRecord } | undefined {
       const c = childRow(id)
-      return c && { demo: !!c.demo, child: { ...record(c, !!c.demo, zone), flags: [], note: '', lists: {} } }
+      return c && { demo: !!c.demo, child: { ...record(c, !!c.demo, zone), flags: [], note: '', lists: {}, filedAt: null, canFile: false } }
     },
+    lastFiled,
+    filed: (owner: string, week: string) => one<{ file: string }>('SELECT file FROM filed WHERE owner = ? AND week = ?', owner, week),
+    filedBy: (file: string) => one<{ owner: string }>('SELECT owner FROM filed WHERE file = ?', file)?.owner,
+    setFiled: (owner: string, week: string, file: string, at: number) => run('INSERT OR REPLACE INTO filed VALUES (?, ?, ?, ?)', owner, week, file, at),
+    /** The weekly run has no viewer, so it uses the time zone that the therapist last used. */
+    setZone: (practice: string, zone: string) => run('UPDATE practices SET zone = ? WHERE id = ? AND zone != ?', zone, practice, zone),
+    realPractices: () => all<{ id: string; name: string; zone: string }>('SELECT id, name, zone FROM practices WHERE demo = 0').map((p) => ({ ...p, demo: false })),
+    practiceNamed: (name: string) => !!one('SELECT 1 FROM practices WHERE demo = 0 AND lower(name) = lower(?)', name),
     async addTry(child: string, t: Attempt) {
       const id = randomUUID()
       const clip = t.clip && t.label !== 'correct' ? `${id}.${t.type?.startsWith('audio/mp4') ? 'm4a' : 'weba'}` : null
