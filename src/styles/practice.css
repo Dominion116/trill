@@ -1,0 +1,97 @@
+.practice__sheet { min-height: calc(100svh - 2 * clamp(8px, 3vw, 48px)); display: flex; flex-direction: column; }
+.practice__top { display: flex; align-items: center; gap: 16px; min-height: 64px; }
+.practice__top .btn { background: var(--color-canvas); }
+.practice__count { margin-inline-start: auto; font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
+.practice__main { flex: 1; display: flex; flex-direction: column; padding-block: 8px 24px; }
+.practice__preview { font-size: 0.8125rem; color: var(--color-ink-subtle); text-align: center; padding-block: 0 16px; }
+.btn--big { min-height: 60px; padding-inline: 32px; font-size: 1.125rem; }
+.btn:disabled { opacity: 0.6; cursor: wait; }
+
+.notice { position: relative; margin: auto; display: grid; justify-items: center; gap: 20px; text-align: center; max-width: 620px; width: 100%; }
+.notice > img { width: clamp(112px, 26vw, 176px); height: auto; }
+.notice h1:focus { outline: none; }
+.is-waking { opacity: 0.85; animation: doze 1.8s ease-in-out infinite alternate; transform-origin: 50% 100%; }
+@keyframes doze { to { transform: scaleY(0.95); opacity: 0.6; } }
+.meter { width: min(100%, 320px); height: 20px; border-radius: var(--radius-full); background: var(--color-surface-2); overflow: clip; }
+.meter span { display: block; height: 100%; border-radius: inherit; background: var(--color-primary); transform: translateX(calc(-100% + min(1, var(--level, 0) * 1.6) * 100%)); }
+
+/* Progress: a star for a clear word, a filled dot for a tried one. */
+.stars { display: grid; grid-template-columns: repeat(10, minmax(0, 32px)); justify-content: center; gap: clamp(4px, 1vw, 10px); }
+.stars li { aspect-ratio: 1; display: grid; place-items: center; }
+.stars li::before { content: ''; width: 44%; aspect-ratio: 1; border-radius: 50%; border: 1.5px solid var(--color-control-border); grid-area: 1 / 1; }
+.stars .is-now::before { background: var(--color-primary); border-color: var(--color-primary); }
+.stars .is-tried::before { background: var(--color-lilac); border-color: var(--color-primary); }
+.stars .is-star::before { display: none; }
+.stars img { width: 100%; height: auto; animation: pop 420ms var(--ease-spring) backwards; }
+.stars--big { grid-template-columns: repeat(5, minmax(0, 60px)); }
+.stars--big img { animation-delay: calc(var(--i) * 60ms); }
+
+.play { flex: 1; display: grid; gap: 12px; align-content: center; padding-block-start: 16px; }
+.play__card {
+  position: relative; background: var(--fill); border-radius: var(--radius-panel); display: grid; justify-items: center; align-content: center;
+  gap: 8px; padding: 20px; width: min(100%, 460px); margin-inline: auto; aspect-ratio: 1; max-height: 36svh;
+}
+.play__art { width: auto; height: min(22svh, 256px); object-fit: contain; filter: drop-shadow(0 8px 8px rgb(51 30 70 / 0.18)); }
+.play__word { font-size: clamp(2rem, 6svh, 3.5rem); line-height: 1.1; letter-spacing: -0.03em; font-weight: 500; }
+.play__star { position: absolute; inset-block-start: -14px; inset-inline-end: -6px; width: 30%; height: auto; rotate: 12deg; animation: pop 420ms var(--ease-spring); }
+.play__side { display: grid; gap: 20px; justify-items: center; text-align: center; align-content: center; }
+.play__say { min-height: 7rem; display: grid; align-content: center; gap: 8px; max-width: 30rem; }
+.play__say h2 { font-size: clamp(1.5rem, 1.2rem + 1.4vw, 2.25rem); line-height: 1.15; letter-spacing: -0.025em; }
+.play__say p { font-size: 1.125rem; line-height: 1.45; }
+.play__actions { display: grid; justify-items: center; gap: 16px; align-content: start; min-height: 168px; }
+
+.mic { position: relative; display: grid; --level: 0; }
+.mic__button {
+  position: relative; width: 104px; height: 104px; border-radius: 50%; background: var(--color-primary); color: var(--color-on-primary);
+  display: grid; place-items: center; transition: scale var(--dur-press) var(--ease-out), background-color var(--dur-fast) var(--ease-standard);
+}
+.mic__button:active { scale: 0.96; }
+.mic__button:disabled { opacity: 0.6; cursor: wait; }
+.mic.is-listening::before {
+  content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--color-lilac); transform: scale(calc(1.08 + min(1, var(--level) * 1.5) * 0.4));
+}
+.mic__stop { width: 30px; height: 30px; border-radius: 8px; background: currentColor; }
+
+.finish__bird { font-size: clamp(4.5rem, 14vw, 7rem); line-height: 1; padding-block-start: 0.4em; }
+
+.dialog {
+  margin: auto; border: 0; border-radius: 24px; padding: 24px; width: min(480px, calc(100vw - 32px)); color: var(--color-ink);
+  box-shadow: var(--shadow-md);
+}
+.dialog::backdrop { background: rgb(0 0 0 / 0.4); }
+.dialog h2 { font-size: var(--text-title-lg); line-height: 1.25; letter-spacing: -0.02em; margin-block-end: 8px; }
+.dialog__actions { display: flex; flex-wrap: wrap; gap: 12px; margin-block-start: 24px; }
+.dialog__actions > * { flex: 1 1 180px; }
+
+@media (min-width: 900px), (orientation: landscape) and (min-width: 640px) {
+  .play { grid-template-columns: 1fr 1fr; gap: clamp(24px, 5vw, 80px); align-items: center; }
+  .play__card { max-height: min(56svh, 480px); min-height: 200px; margin-inline-end: 0; }
+  .play__art { height: min(36svh, 280px); }
+  .play__side { justify-items: start; text-align: start; }
+  .play__actions { justify-items: start; }
+}
+@media (hover: hover) { .mic__button:hover { background: var(--color-primary-hover); } }
+
+/* Short screens: keep the picture, the words and the microphone in view together. */
+@media (max-height: 720px) {
+  .practice__top { min-height: 56px; }
+  .practice__main { padding-block: 0 12px; }
+  .stars:not(.stars--big) { grid-template-columns: repeat(10, minmax(0, 24px)); }
+  .play { row-gap: 8px; padding-block-start: 8px; }
+  .play__card { max-height: 30svh; min-height: 0; padding: 12px; border-radius: 28px; gap: 4px; }
+  .play__art { height: 18svh; }
+  .play__word { font-size: 1.75rem; }
+  .play__say { min-height: 6.25rem; gap: 4px; }
+  .play__say h2 { font-size: 1.375rem; }
+  .play__say p { font-size: 1rem; line-height: 1.35; }
+  .play__actions { gap: 10px; min-height: 138px; }
+  .mic__button { width: 80px; height: 80px; }
+}
+@media (max-height: 500px) and (min-width: 640px) {
+  .frame.practice { padding: 8px; }
+  .practice__sheet { min-height: calc(100svh - 16px); }
+  .practice__top { min-height: 48px; }
+  .play__card { max-height: 56svh; }
+  .play__art { height: 36svh; }
+  .play__say { min-height: 5rem; }
+}

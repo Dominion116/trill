@@ -55,7 +55,10 @@ export function PairGame() {
           )}
         </div>
       </div>
-      <p className="pair__note">This is a sample with set answers, and it does not use your microphone.</p>
+      <div className="pair__foot">
+        <p className="pair__note">This is a sample with set answers, and it does not use your microphone.</p>
+        <a className="btn btn--secondary" href="/app/practice/try">Try a full practice session</a>
+      </div>
     </div>
   )
 }

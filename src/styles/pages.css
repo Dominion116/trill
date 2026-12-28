@@ -79,6 +79,8 @@
 .pair__result img { width: 88px; height: 88px; margin-block-end: 8px; }
 .pair__heard { font-size: var(--text-title-lg); line-height: 1.25; letter-spacing: -0.02em; font-weight: 500; }
 .pair__note { font-size: 0.875rem; }
+.pair__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+.pair__foot .btn { background: var(--color-canvas); }
 .pop { animation: pop 420ms var(--ease-spring); }
 @keyframes pop { from { opacity: 0; transform: scale(0.9) rotate(-12deg); } }
 @media (min-width: 900px) { .pair__stage { grid-template-columns: 7fr 5fr; } }
