@@ -1,0 +1,86 @@
+/* The design system's values. Roles and scales follow design.md; hues come from the UI sample.
+   Components use these variables and never raw hex values. */
+:root {
+  color-scheme: light;
+
+  --color-canvas: #ffffff;
+  --color-surface: #fbf9fd;
+  --color-surface-2: #f6f2fa;
+  --color-hairline: #e6e1eb;
+  --color-ink: #333333;
+  --color-ink-subtle: #6b6b6b;
+  --color-primary: #846b9c;
+  --color-primary-hover: #6a5285;
+  --color-on-primary: #ffffff;
+  --color-control-border: #8a8a8a;
+
+  /* Fills for tiles, highlights and pictures. Text and icons on them are always ink. */
+  --color-orange: #fdb761;
+  --color-pink: #ff85b3;
+  --color-lilac: #bba6db;
+  --color-sky: #85ddf5;
+
+  --color-success-fill: #caface;
+  --color-on-success: #0e7a2f;
+  --color-warning-fill: #fff1d6;
+  --color-on-warning: #8a4b00;
+
+  --font-sans: 'Onest Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --text-display: clamp(2.125rem, 0.1rem + 10.2vw, 2.75rem);
+  --text-section: clamp(1.75rem, 1.35rem + 1.8vw, 2.75rem);
+  --text-title-lg: 1.5rem;
+  --text-title: 1.25rem;
+  --text-body-lg: 1.125rem;
+  --text-body: 1rem;
+  --text-body-sm: 0.875rem;
+  --text-label: 0.8125rem;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-24: 96px;
+  --space-section: clamp(64px, 8vw, 112px);
+  --page-inline: 16px;
+
+  --radius-sm: 6px;
+  --radius-lg: 12px;
+  --radius-media: 20px;
+  --radius-card: 32px;
+  --radius-panel: 40px;
+  --radius-full: 9999px;
+
+  --shadow-md: 0 0 0 1px rgb(0 0 0 / 0.06), 0 1px 1px -0.5px rgb(0 0 0 / 0.06),
+    0 6px 6px -3px rgb(0 0 0 / 0.06), 0 24px 24px -12px rgb(0 0 0 / 0.08);
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --dur-fast: 150ms;
+  --dur-press: 160ms;
+  --dur-base: 200ms;
+  --dur-slow: 300ms;
+  --dur-hero: 700ms;
+
+  --z-raised: 10;
+  --z-sticky: 20;
+  --z-dropdown: 60;
+  --z-tooltip: 80;
+}
+
+@media (min-width: 640px) {
+  :root { --page-inline: 24px; }
+}
+@media (min-width: 768px) {
+  :root { --text-display: clamp(3.25rem, 1.4rem + 3.9vw, 4.5rem); }
+}
+@media (min-width: 1024px) {
+  :root { --page-inline: 48px; }
+}
