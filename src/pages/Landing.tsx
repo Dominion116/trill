@@ -64,7 +64,7 @@ export function Landing() {
       <div className="sheet">
         <Header
           start={[{ href: '#how', label: 'How it works' }, { href: '#sounds', label: 'Sounds' }, { href: '#therapists', label: 'For therapists' }]}
-          end={[{ href: '#privacy', label: 'Privacy' }]}
+          end={[{ href: '#privacy', label: 'Privacy' }, { href: '/app', label: 'Sign in' }]}
           cta={{ href: '#try', label: 'Try a word' }}
         />
         <main id="main" tabIndex={-1}>
@@ -122,6 +122,7 @@ export function Landing() {
                 <h2 id="therapists-title" className="section-title">If you are a therapist, you can hear the week before the session.</h2>
                 <p className="lede">Trill keeps the tries that need your ear, so you do not have to listen to every word.</p>
                 <p className="lede">You choose the sounds, and you decide when a child is ready to move on. Trill does not diagnose, and it does not replace you.</p>
+                <a className="btn btn--secondary" style={{ justifySelf: 'start' }} href="/app">Open the sample practice</a>
               </div>
               <Board />
             </div>

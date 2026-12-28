@@ -24,6 +24,7 @@
   --color-on-success: #0e7a2f;
   --color-warning-fill: #fff1d6;
   --color-on-warning: #8a4b00;
+  --color-on-danger: #b42318;
 
   --font-sans: 'Onest Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --text-display: clamp(2.125rem, 0.1rem + 10.2vw, 2.75rem);
