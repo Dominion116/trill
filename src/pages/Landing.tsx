@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { BottomBar, LegalLinks } from '../components/legal'
 import { Arrow, Bird, Header, Scene, Sparkle, SoundTile, SplitCta, StepCard, useOneShot } from '../components/ui'
 import { PairGame } from '../components/PairGame'
 import { Board } from '../components/Board'
@@ -36,7 +37,7 @@ const promises = [
   ['Children do not need an account.', 'The therapist enters a first name or a nickname, and Trill asks for nothing else about your child.'],
   ['Clear tries are not kept.', 'When a word is said correctly, Trill saves the score and deletes the recording.'],
   ['Flagged recordings are deleted.', 'Each one is removed once the therapist has reviewed it, or after 30 days at the latest.'],
-  ['One outside service hears the clip.', 'Trill sends each short recording to Deepgram, which turns the speech into text so that the word can be scored.'],
+  ['One outside service hears the clip.', 'Trill sends each short recording to Deepgram, which turns the speech into text so that the word can be scored. Deepgram may not use it for training.'],
 ]
 
 function Lock() {
@@ -57,6 +58,8 @@ function Lock() {
   )
 }
 
+const cta = { href: '#try', label: 'Try a word' }
+
 export function Landing() {
   return (
     <div className="frame" id="top">
@@ -65,7 +68,7 @@ export function Landing() {
         <Header
           start={[{ href: '#how', label: 'How it works' }, { href: '#sounds', label: 'Sounds' }, { href: '#therapists', label: 'For therapists' }]}
           end={[{ href: '#privacy', label: 'Privacy' }, { href: '/app', label: 'Sign in' }]}
-          cta={{ href: '#try', label: 'Try a word' }}
+          cta={cta}
         />
         <main id="main" tabIndex={-1}>
           <section className="wrap hero">
@@ -88,7 +91,7 @@ export function Landing() {
                 therapist will hear it.
               </span>
             </div>
-            <div className="hero__foot">
+            <div className="hero__foot" data-cta>
               <p>Trill turns speech homework into a short picture game. It listens to each word and shows the therapist how the week went.</p>
               <SplitCta href="#try">Try a word</SplitCta>
             </div>
@@ -106,7 +109,7 @@ export function Landing() {
             </div>
           </section>
 
-          <section className="section section--tint" id="try" aria-labelledby="try-title">
+          <section className="section section--tint" id="try" data-cta aria-labelledby="try-title">
             <div className="wrap">
               <div className="split-head">
                 <h2 id="try-title" className="section-title">One wrong sound can make a different word.</h2>
@@ -141,7 +144,7 @@ export function Landing() {
           </section>
         </main>
 
-        <footer className="wrap closing">
+        <footer className="wrap closing" data-cta>
           <div className="panel closing__panel">
             <Sparkle size={52} at={{ insetInlineStart: '6%', insetBlockStart: '14%' }} />
             <Sparkle size={30} at={{ insetInlineEnd: '10%', insetBlockStart: '52%' }} />
@@ -150,12 +153,14 @@ export function Landing() {
             <a className="btn btn--primary" href="#try">Try a word</a>
             <div className="closing__bar">
               <p>Trill is open source under the MIT licence.</p>
-              <p><a href="/docs">Read the guide</a> <span aria-hidden="true">·</span> <a href="/design">View the design system</a></p>
+              <p><a href="/design">View the design system</a></p>
               <p>The pictures are from <a href="https://github.com/microsoft/fluentui-emoji">Fluent Emoji by Microsoft</a>.</p>
             </div>
           </div>
+          <LegalLinks />
         </footer>
       </div>
+      <BottomBar cta={cta} />
     </div>
   )
 }

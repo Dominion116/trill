@@ -250,7 +250,6 @@ async function open(code: string): Promise<Opened> {
 }
 
 export function Practice({ code }: { code: string }) {
-  useEffect(() => { document.title = 'Practice | Trill' }, [])
   const [opened, again] = useLoaded(() => open(code))
   if (opened === 'loading') return (
     <Shell>

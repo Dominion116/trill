@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { useRecorder } from '../practice/recorder'
 import { checkPairs } from '../practice/words'
 
@@ -16,7 +16,6 @@ export function Check() {
   const [busy, setBusy] = useState<'no' | 'listening' | 'checking'>('no')
   const level = useRef<HTMLDivElement>(null)
   const mic = useRecorder(useCallback((v: number) => level.current?.style.setProperty('--level', v.toFixed(2)), []))
-  useEffect(() => { document.title = 'Voice check | Trill' }, [])
 
   const record = async (at: number) => {
     if (busy === 'listening') return mic.stop()

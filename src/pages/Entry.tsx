@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
+import { BottomBar, LegalLinks } from '../components/legal'
 import { Bird, Header, SplitCta } from '../components/ui'
 import { ApiError } from '../practice/api'
 import { openDemo, signIn } from '../practice/store'
@@ -7,7 +8,6 @@ export function Entry() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const input = useRef<HTMLInputElement>(null)
-  useEffect(() => { document.title = 'Sign in | Trill' }, [])
 
   const [demo, setDemo] = useState<'idle' | 'opening' | 'failed'>('idle')
   const tryDemo = async () => {
@@ -55,6 +55,7 @@ export function Entry() {
               <button type="submit" className="btn btn--primary" aria-busy={busy} disabled={busy}>
                 {busy ? 'Opening your practice' : 'Sign in'}
               </button>
+              <small className="muted">By using Trill, you agree to the <a href="/terms">terms and conditions</a>. The <a href="/privacy">privacy policy</a> explains what we keep.</small>
             </form>
           </section>
           <section className="entry__demo" aria-labelledby="demo-title">
@@ -69,7 +70,9 @@ export function Entry() {
             </div>
           </section>
         </main>
+        <footer className="wrap"><LegalLinks /></footer>
       </div>
+      <BottomBar />
     </div>
   )
 }

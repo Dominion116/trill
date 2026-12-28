@@ -9,8 +9,9 @@ import { buildApp } from './app.ts'
 import { openStore, type Store } from './db.ts'
 import { fileEveryReport } from './filing.ts'
 
-let says = 'key', status = 200, calls = 0
+let optedOut = true, says = 'key', status = 200, calls = 0
 const deepgram = createServer((req, res) => {
+  if (!req.url!.includes('mip_opt_out=true')) optedOut = false
   calls++
   req.resume().on('end', () => {
     res.writeHead(status, { 'content-type': 'application/json' })
@@ -211,4 +212,24 @@ test('the weekly run files real practices, and never replaces another child’s 
   await attempt(store.addChild(id, 'Ọlá', 'k', 'at the start'))
   await fileEveryReport(store)
   assert.deepEqual([names()[2], names()[3]], [report, report.replace('.pdf', ' (2).pdf')])
+})
+
+test('every request to Deepgram opts out of training', () => assert.ok(calls > 0 && optedOut))
+
+test('each page has its own details, and private pages stay out of search', async () => {
+  const { fillHead } = await import('./pages.ts')
+  const get = (path: string) => app.inject({ url: path, headers: { host: 'trill.example' } })
+  assert.equal((await get('/nope')).statusCode, 404)
+  assert.equal((await get('/privacy')).statusCode, 200)
+  assert.equal((await get('/privacy')).headers['x-robots-tag'], undefined)
+  assert.equal((await get('/app/parent/abc123')).headers['x-robots-tag'], 'noindex, nofollow')
+  const { html } = fillHead('<!--head-->old<!--/head-->', '/app/parent/abc123', 'https://trill.example')
+  assert.ok(!html.includes('abc123') && !html.includes('old') && html.includes('Weekly summary | Trill'))
+  const map = (await get('/sitemap.xml')).body
+  for (const [, url] of map.matchAll(/<loc>(.*?)<\/loc>/g)) {
+    const page = await get(new URL(url).pathname)
+    assert.deepEqual([page.statusCode, page.headers['x-robots-tag']], [200, undefined], url)
+  }
+  assert.ok((await get('/robots.txt')).body.includes('Sitemap: https://trill.example/sitemap.xml'))
+  assert.ok(!(await app.inject({ url: '/robots.txt', headers: { host: 'a"b' } })).body.includes('a"b'))
 })

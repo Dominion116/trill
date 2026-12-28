@@ -216,3 +216,9 @@
 .report-actions { display: flex; flex-wrap: wrap; gap: 12px; }
 .report-status:not(:empty) { margin-block-start: 12px; }
 .report-status a { text-decoration: underline; text-underline-offset: 3px; }
+.docs > .lede, .docs > .muted { margin-block-start: 16px; }
+.docs section { scroll-margin-block-start: 48px; }
+.docs section a, .entry small a { text-decoration: underline; text-underline-offset: 3px; }
+.legal-list { display: grid; gap: 10px; padding-inline-start: 1.25rem; list-style: disc; }
+.docs section > .legal-list + p { margin-block-start: 16px; }
+@media print { .legal-links, .cookie-notice, .sticky-cta { display: none !important; } }

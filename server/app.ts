@@ -9,6 +9,7 @@ import { gateway, listen, speak } from './connectors.ts'
 import type { Change, Store } from './db.ts'
 import { fileReport, readReport } from './filing.ts'
 import { limiter } from './limits.ts'
+import { fillHead, robots, sitemap } from './pages.ts'
 import { clean, label } from './scoring.ts'
 
 const HOUR = 3_600_000
@@ -203,15 +204,30 @@ export async function buildApp({ store, data, dist, check = false }: { store: St
     return { want, none, both }
   })
 
+  const index = await readFile(join(dist, 'index.html'), 'utf8').catch(() => '<!--head--><!--/head-->')
+  const originOf = (req: FastifyRequest) => {
+    const host = /^[\w.-]+(:\d+)?$/.test(req.headers.host ?? '') ? req.headers.host! : 'localhost'
+    return `${host.startsWith('localhost') ? 'http' : 'https'}://${host}`
+  }
+  const page = (req: FastifyRequest, reply: FastifyReply) => {
+    const { html, status, listed } = fillHead(index, req.url.split('?')[0], originOf(req))
+    if (!listed) reply.header('x-robots-tag', 'noindex, nofollow')
+    return reply.code(status).type('text/html; charset=utf-8').header('cache-control', 'no-cache').send(html)
+  }
+  app.get('/', page)
+  app.get('/index.html', (_req, reply) => reply.redirect('/', 301))
+  app.get('/robots.txt', (req, reply) => reply.type('text/plain; charset=utf-8').send(robots(originOf(req))))
+  app.get('/sitemap.xml', (req, reply) => reply.type('application/xml; charset=utf-8').send(sitemap(originOf(req))))
+
   await app.register(serveStatic, {
-    root: dist,
+    root: dist, index: false,
     setHeaders: (res, path) => {
       if (/[\\/]assets[\\/]/.test(path)) res.header('cache-control', 'public, max-age=31536000, immutable')
     },
   })
   app.setNotFoundHandler((req, reply) => {
     const isPage = req.method === 'GET' && !req.url.startsWith('/api/') && !/\.\w+$/.test(req.url.split('?')[0])
-    return isPage ? reply.sendFile('index.html') : missing(reply)
+    return isPage ? page(req, reply) : missing(reply)
   })
   return app
 }

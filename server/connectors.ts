@@ -24,6 +24,9 @@ export async function gateway(provider: 'deepgram' | 'box') {
   return url
 }
 
+/** Deepgram may otherwise keep clips to train its models. These are children's voices, so every request must opt out. */
+const optOut = { mip_opt_out: 'true' }
+
 async function deepgram(path: string, type: string, body: string | Uint8Array<ArrayBuffer>) {
   const base = await gateway('deepgram')
   if (!base) throw new Error('The Deepgram connector is not available.')
@@ -37,7 +40,7 @@ async function deepgram(path: string, type: string, body: string | Uint8Array<Ar
 
 /** Turns one short clip into text. `terms` are words to listen for, which must never be the target alone. */
 export async function listen(clip: Buffer, type: string, terms: string[] = []): Promise<Heard> {
-  const query = new URLSearchParams({ model: 'nova-3', language: 'en' })
+  const query = new URLSearchParams({ model: 'nova-3', language: 'en', ...optOut })
   terms.forEach((t) => query.append('keyterm', t))
   const res = await deepgram(`/v1/listen?${query}`, type, new Uint8Array(clip))
   const body = await res.json() as { results?: { channels?: { alternatives?: Heard[] }[] } }
@@ -47,6 +50,6 @@ export async function listen(clip: Buffer, type: string, terms: string[] = []): 
 
 /** Reads a sentence aloud and gives back an MP3. */
 export async function speak(text: string): Promise<Buffer<ArrayBuffer>> {
-  const res = await deepgram('/v1/speak?model=aura-2-thalia-en', 'application/json', JSON.stringify({ text }))
+  const res = await deepgram(`/v1/speak?${new URLSearchParams({ model: 'aura-2-thalia-en', ...optOut })}`, 'application/json', JSON.stringify({ text }))
   return Buffer.from(await res.arrayBuffer())
 }

@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { BottomBar, LegalLinks } from '../components/legal'
 import { Header } from '../components/ui'
 
 const stored = [
@@ -17,7 +17,7 @@ const results = [
   ['Unclear', 'The speech service is not confident about what it heard.', 'The child is asked to speak up, and the clip is flagged.'],
 ]
 
-function Rows({ head, rows }: { head: string[]; rows: string[][] }) {
+export function Rows({ head, rows }: { head: string[]; rows: string[][] }) {
   return (
     <table className="doc-table">
       <thead><tr>{head.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
@@ -29,7 +29,6 @@ function Rows({ head, rows }: { head: string[]; rows: string[][] }) {
 }
 
 export function Docs() {
-  useEffect(() => { document.title = 'Guide | Trill' }, [])
   return (
     <div className="frame">
       <a className="skip-link" href="#main">Skip to the main content</a>
@@ -59,7 +58,7 @@ export function Docs() {
           <section id="stored" aria-labelledby="stored-t">
             <h2 id="stored-t">Trill stores very little, and you can see all of it here.</h2>
             <Rows head={['What', 'Why', 'How long']} rows={stored} />
-            <p>Everything is kept on one server that belongs to the practice. Two outside services are used. Deepgram turns each clip into text and reads the tips aloud. Box holds the weekly reports, which have a nickname, scores and the therapist’s note, but no recordings.</p>
+            <p>Everything is kept on one server that belongs to the practice. Two outside services are used. Deepgram turns each clip into text and reads the tips aloud, and it may not keep the clips or train on them. Box holds the weekly reports, which have a nickname, scores and the therapist’s note, but no recordings.</p>
             <p>Our own demonstrations never use a child’s voice. An adult imitates the errors instead.</p>
           </section>
 
@@ -70,7 +69,9 @@ export function Docs() {
             <p>The microphone works only on “localhost” or on a secure address that starts with “https”.</p>
           </section>
         </main>
+        <footer className="wrap"><LegalLinks /></footer>
       </div>
+      <BottomBar />
     </div>
   )
 }

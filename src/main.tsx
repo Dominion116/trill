@@ -1,4 +1,4 @@
-import { StrictMode } from 'react'
+import { StrictMode, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/onest'
 import './styles/tokens.css'
@@ -16,21 +16,20 @@ import { Child } from './pages/Child'
 import { Parent } from './pages/Parent'
 import { Docs } from './pages/Docs'
 import { Check } from './pages/Check'
+import { Legal } from './pages/Legal'
 import { NotFound } from './pages/NotFound'
+import { privacy, terms } from './legal'
+import { match, type Page } from './routes'
 
-const path = location.pathname.replace(/\/+$/, '') || '/'
-const [, practice] = path.match(/^\/app\/practice\/([\w-]+)$/) ?? []
-const [, parent] = path.match(/^\/app\/parent\/([\w-]+)$/) ?? []
-const [, child] = path.match(/^\/app\/therapist\/child\/([\w-]+)$/) ?? []
-const page = path === '/' ? <Landing />
-  : path === '/design' ? <Design />
-  : path === '/app' ? <Entry />
-  : path === '/app/therapist' ? <Therapist />
-  : path === '/docs' ? <Docs />
-  : path === '/check' ? <Check />
-  : child ? <Child code={child} />
-  : parent ? <Parent code={parent} />
-  : practice ? <Practice code={practice} />
-  : <NotFound />
+const { page, code, title, description } = match(location.pathname)
+const views: Record<Page, () => ReactNode> = {
+  landing: () => <Landing />, design: () => <Design />, docs: () => <Docs />, check: () => <Check />, entry: () => <Entry />,
+  privacy: () => <Legal doc={privacy} />, terms: () => <Legal doc={terms} />,
+  therapist: () => <Therapist />, child: () => <Child code={code} />, parent: () => <Parent code={code} />, practice: () => <Practice code={code} />,
+  missing: () => <NotFound />,
+}
+// The server has already written these. This keeps them right on a host that serves one plain file.
+document.title = title
+document.querySelector('meta[name="description"]')?.setAttribute('content', description)
 
-createRoot(document.getElementById('root')!).render(<StrictMode>{page}</StrictMode>)
+createRoot(document.getElementById('root')!).render(<StrictMode>{views[page]()}</StrictMode>)
