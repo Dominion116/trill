@@ -1,6 +1,18 @@
 const canPlay = 'AudioContext' in window
 export const canSpeak = 'speechSynthesis' in window
 
+let playing: AudioBufferSourceNode | undefined
+let turn = 0
+let voiceEnds = 0 // Some browsers never report that a voice has stopped, so each line has a longest time.
+let talkedAt = -Infinity
+
+/** Whether Trill is speaking, or stopped a moment ago. The microphone must not take that voice for the child's. */
+export function talking() {
+  const now = performance.now()
+  if (playing || (canSpeak && speechSynthesis.speaking && now < voiceEnds)) talkedAt = now
+  return now - talkedAt < 200
+}
+
 /** Reads a word aloud with the browser's own voice. */
 export function speak(text: string) {
   if (!canSpeak) return
@@ -8,12 +20,17 @@ export function speak(text: string) {
   const u = new SpeechSynthesisUtterance(text)
   u.lang = 'en-GB'
   u.rate = 0.85
+  voiceEnds = performance.now() + 2000 + text.length * 120
   speechSynthesis.speak(u)
 }
 
+/** Reads a line aloud after the birdsong, unless something else happens first. */
+export function speakAfterTrill(text: string) {
+  const mine = turn
+  setTimeout(() => { if (mine === turn) speak(text) }, 850)
+}
+
 let ctx: AudioContext | undefined
-let playing: AudioBufferSourceNode | undefined
-let turn = 0
 
 /** Phones allow sound only after a tap, so this runs inside one. */
 export function wakeSound() {
@@ -37,10 +54,11 @@ export async function say(url: string, text: string) {
     if (!res.ok) throw new Error(String(res.status))
     const buffer = await ctx.decodeAudioData(await res.arrayBuffer())
     if (mine !== turn) return
-    playing = ctx.createBufferSource()
-    playing.buffer = buffer
-    playing.connect(ctx.destination)
-    playing.start()
+    const source = (playing = ctx.createBufferSource())
+    source.buffer = buffer
+    source.connect(ctx.destination)
+    source.onended = () => { if (playing === source) playing = undefined }
+    source.start()
   } catch { if (mine === turn) speak(text) }
 }
 

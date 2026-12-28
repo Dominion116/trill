@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { talking } from '../sound'
 
 export type MicState = 'off' | 'asking' | 'on' | 'blocked' | 'missing' | 'unsupported'
 
@@ -49,7 +50,7 @@ export function useRecorder(onLevel: (level: number) => void) {
       const tick = () => {
         analyser.getFloatTimeDomainData(data)
         const level = Math.min(1, Math.sqrt(data.reduce((sum, v) => sum + v * v, 0) / data.length) * 4)
-        if (level > LOUD * 4) { loudAt.current = performance.now(); setHeard(true) }
+        if (level > LOUD * 4 && !talking()) { loudAt.current = performance.now(); setHeard(true) }
         report.current(level)
         frame.current = requestAnimationFrame(tick)
       }

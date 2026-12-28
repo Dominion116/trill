@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { feedback, type Phase } from '../src/practice/feedback.ts'
 import { builtIn, checkPairs, positions, soundNames } from '../src/practice/words.ts'
 import { label } from './scoring.ts'
 
@@ -22,5 +23,13 @@ test('no card word can be mistaken for its pair', () => {
   for (const { word, pair } of all) {
     assert.equal(say(word, word, pair), 'correct', word)
     assert.equal(say(pair, word, pair), 'slip', `${pair} on the card ${word}`)
+  }
+})
+
+test('every line for a child is made of short sentences', () => {
+  const phases: Phase[] = ['ready', 'listening', 'checking', 'correct', 'slip', 'other', 'unclear', 'silent', 'failed']
+  for (const sound of soundNames) for (const phase of phases) for (const last of [true, false]) {
+    const { title, text } = feedback(phase, { word: 'key', pair: 'tea', sound }, last)
+    for (const s of `${title} ${text}`.split(/(?<=[.!?]”?)\s+/)) assert.ok(s.split(' ').length <= 8, `too long: ${s}`)
   }
 })

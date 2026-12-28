@@ -5,7 +5,7 @@ import { feedback, type Phase } from '../practice/feedback'
 import { useRecorder } from '../practice/recorder'
 import { openDemo, useLoaded } from '../practice/store'
 import type { Label, Session } from '../practice/words'
-import { canSpeak, hush, say, speak, trill, wakeSound } from '../sound'
+import { canSpeak, hush, say, speak, speakAfterTrill, trill, wakeSound } from '../sound'
 
 const fills = ['orange', 'sky', 'pink', 'lilac']
 
@@ -43,8 +43,16 @@ function Shell({ children, top, note }: { children: ReactNode; top?: ReactNode; 
   )
 }
 
+const HELP = 'Please ask a grown-up to help.'
+const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
+/** The last screen, on the page and aloud. */
+const ending = (name: string, stars: number, words: number) => ({
+  title: `Well done${name && `, ${name}`}! ${stars ? `You got ${count(stars, 'star')}.` : 'You tried so hard.'}`,
+  text: words === 1 ? 'You said your word.' : `You said all ${words} words.`,
+})
+
 const privacy = (s: Session) =>
-  `Trill sends each recording to Deepgram to be scored. A try that goes wrong is kept for ${s.demo ? 'an hour in this demo' : 'the therapist for up to 30 days'}, and clear tries are not kept.`
+  `For grown-ups: Trill sends each recording to Deepgram to be scored. A try that goes wrong is kept for ${s.demo ? 'an hour in this demo' : 'the therapist for up to 30 days'}, and clear tries are not kept.`
 
 function Game({ session, board }: { session: Session; board: boolean }) {
   const { code } = session
@@ -76,6 +84,15 @@ function Game({ session, board }: { session: Session; board: boolean }) {
   }, [phase])
   useEffect(() => () => { run.current++; hush() }, [])
 
+  // Many children cannot read yet, so the screens before the first word are spoken too.
+  const checking = stage === 'check' && mic.state === 'on'
+  const stuck = mic.state === 'blocked' || mic.state === 'missing' || mic.state === 'unsupported'
+  useEffect(() => {
+    if (!checking && !stuck) return
+    hush()
+    speak(stuck ? HELP : mic.heard ? 'I can hear you! Now tap start.' : 'Say hello to me.')
+  }, [checking, stuck, mic.heard])
+
   const spoken = (p: Phase, final: boolean) =>
     `/api/session/${code}/say?${new URLSearchParams({ word: word.word, phase: p, last: final ? '1' : '0' })}`
 
@@ -98,9 +115,11 @@ function Game({ session, board }: { session: Session; board: boolean }) {
     } catch { next = 'failed' }
     if (id !== run.current) return
     setPhase(next)
-    if (next === 'correct') trill()
-    else {
-      const f = feedback(next, word, now >= 1), line = `${f.title} ${f.text}`
+    const f = feedback(next, word, now >= 1), line = `${f.title} ${f.text}`
+    if (next === 'correct') {
+      trill()
+      speakAfterTrill(line)
+    } else {
       if (next === 'failed') speak(line)
       else void say(spoken(next, now >= 1), line)
     }
@@ -111,49 +130,67 @@ function Game({ session, board }: { session: Session; board: boolean }) {
     setStars([...stars, phase === 'correct'])
     setAttempt(0)
     setPhase('ready')
-    if (index + 1 < words.length) return setIndex(index + 1)
+    if (index + 1 < words.length) {
+      speak(words[index + 1].word)
+      return setIndex(index + 1)
+    }
     setStage('done')
     mic.close()
     trill()
+    const end = ending(session.name, total, words.length)
+    speakAfterTrill(`${end.title} ${end.text}`)
   }
 
   if (stage === 'done') {
     const days = session.days + 1
+    const end = ending(session.name, total, words.length)
     return (
       <Shell note={note}>
         <div className="notice finish">
           <Sparkle size={44} at={{ insetInlineStart: '4%', insetBlockStart: '8%' }} />
-          <Sparkle size={30} at={{ insetInlineEnd: '6%', insetBlockStart: '22%' }} />
+          <Sparkle size={30} at={{ insetInlineEnd: '6%', insetBlockStart: '3%' }} />
           <div className="finish__bird"><Bird /></div>
-          <h1 className="section-title" tabIndex={-1} ref={(el) => el?.focus()}>
-            {session.name ? `Well done, ${session.name}.` : 'Well done.'} You earned {total} {total === 1 ? 'star' : 'stars'}.
-          </h1>
+          <h1 className="section-title" tabIndex={-1} ref={(el) => el?.focus()}>{end.title}</h1>
           <ul className="stars stars--big" aria-hidden="true">
             {stars.map((s, i) => <li key={i} className={s ? 'is-star' : 'is-tried'} style={vars({ '--i': i })}>{s && <img src="/art/star.webp" alt="" />}</li>)}
           </ul>
           <p className="lede">
-            You finished {words.length === 1 ? 'your word' : `all ${words.length} words`}.{session.days > 0 && ` You have now practised ${days} days in a row.`}
+            {end.text}{session.days > 0 && ` You have played ${days} days in a row!`}
           </p>
-          <SplitCta href="/">Finish for today</SplitCta>
-          <button type="button" className="btn btn--secondary" onClick={() => location.reload()}>Practise again</button>
-          {board && <a className="finish__week" href="/app/therapist">See what a therapist sees after this session</a>}
-          {session.name && <a className="finish__week" href={`/app/parent/${code}`}>Grown-ups can see how the week went</a>}
+          <SplitCta href="/">I am done</SplitCta>
+          <button type="button" className="btn btn--secondary" onClick={() => location.reload()}>Play again</button>
+          {(board || session.name) && (
+            <div className="finish__adults">
+              <p>For grown-ups</p>
+              {session.name && <a className="finish__week" href={`/app/parent/${code}`}>See how the week went</a>}
+              {board && <a className="finish__week" href="/app/therapist">See what a therapist sees after this session</a>}
+            </div>
+          )}
         </div>
       </Shell>
     )
   }
 
   if (stage === 'check' || mic.state !== 'on') {
-    const start = () => { setPhase('ready'); setStage('play'); wakeSound(); speak(words[index].word) }
+    const start = () => {
+      const { title, text } = feedback('ready', word, false)
+      hush()
+      setPhase('ready')
+      setStage('play')
+      wakeSound()
+      speak(`${title} ${text}`)
+    }
+    const hello = session.name ? `Hello, ${session.name}. Let’s play with words.` : 'Hello. Let’s play with words.'
+    const plan = `You will say ${count(words.length, 'word')}. I will listen.`
     const problem = {
-      blocked: ['Trill cannot use the microphone.', 'Ask a grown-up to allow the microphone for this page in the browser settings, then try again.'],
-      missing: ['Trill cannot find a microphone.', 'Connect a microphone or close other apps that are using it, then try again.'],
-      unsupported: ['This browser cannot record sound.', 'Please open this link in an up-to-date version of Chrome, Edge, Firefox or Safari.'],
+      blocked: 'Trill cannot use the microphone. Allow the microphone for this page in the browser settings, then try again.',
+      missing: 'Trill cannot find a microphone. Connect one, or close other apps that are using it, then try again.',
+      unsupported: 'This browser cannot record sound. Open this link in an up-to-date version of Chrome, Edge, Firefox or Safari.',
     }[mic.state as string]
     if (problem) return (
       <Shell note={note}>
-        <Notice art="mic" title={problem[0]}>
-          <p className="lede" role="alert">{problem[1]}</p>
+        <Notice art="mic" title={HELP}>
+          <p className="lede" role="alert">{problem}</p>
           {mic.state !== 'unsupported' && <button type="button" className="btn btn--primary" onClick={mic.open}>Try the microphone again</button>}
         </Notice>
       </Shell>
@@ -161,21 +198,21 @@ function Game({ session, board }: { session: Session; board: boolean }) {
     const on = mic.state === 'on'
     return (
       <Shell note={note}>
+        {word.art && <link rel="preload" as="image" href={`/art/${word.art}.webp`} />}
         <Notice art={on && mic.heard ? 'star' : 'bird'} title={
-          !on ? (session.name ? `Hello, ${session.name}. It is time to practise.` : 'Hello. It is time to practise.')
-            : mic.heard ? 'Trill can hear you.' : 'Say hello to Trill.'}>
+          !on ? hello : mic.heard ? 'I can hear you!' : 'Say hello to me.'}>
           <p className="lede" role="status">
-            {!on ? `Today you will say ${words.length} ${words.length === 1 ? 'word' : 'words'}. Trill needs the microphone to listen.`
-              : mic.heard ? 'The microphone is working, so you are ready to start.' : 'The bar will move when Trill hears your voice.'}
+            {!on ? plan : mic.heard ? 'You are ready to play.' : 'Watch the bar move.'}
           </p>
           {on && <div className="meter" ref={level} aria-hidden="true"><span /></div>}
           {!on
-            ? <button type="button" className="btn btn--primary btn--big" disabled={mic.state === 'asking'} onClick={mic.open}>
-                {mic.state === 'asking' ? 'Waiting for permission' : 'Turn on the microphone'}
+            ? <button type="button" className="btn btn--primary btn--big" disabled={mic.state === 'asking'} onClick={() => { hush(); wakeSound(); speak(' '); void mic.open() }}>
+                {mic.state === 'asking' ? 'Please tap “Allow”' : 'Let’s go'}
               </button>
             : <button type="button" className={`btn btn--big ${mic.heard ? 'btn--primary' : 'btn--secondary'}`} onClick={start}>
-                {mic.heard ? 'Start the first word' : 'Start without checking'}
+                {mic.heard ? 'Start' : 'Skip this'}
               </button>}
+          {!on && canSpeak && <button type="button" className="btn btn--secondary" onClick={() => { hush(); speak(`${hello} ${plan} Tap the big button.`) }}>Hear this</button>}
         </Notice>
       </Shell>
     )
@@ -207,12 +244,12 @@ function Game({ session, board }: { session: Session; board: boolean }) {
           <div className="play__say" role="status">
             <h2>{title}</h2>
             <p>{text}</p>
-            {phase === 'correct' && inARow >= 3 && <p><span className="tag">That is {inARow} clear words in a row.</span></p>}
+            {phase === 'correct' && inARow >= 3 && <p><span className="tag">That is {inARow} in a row!</span></p>}
           </div>
           <div className="play__actions">
             {settled ? (
               <button ref={action} type="button" className="btn btn--primary btn--big" onClick={advance}>
-                {index + 1 < words.length ? 'Go to the next word' : 'See your stars'}
+                {index + 1 < words.length ? 'Next word' : 'See my stars'}
               </button>
             ) : (
               <div className={`mic ${phase === 'listening' ? 'is-listening' : ''}`} ref={level}>
@@ -230,11 +267,11 @@ function Game({ session, board }: { session: Session; board: boolean }) {
       </div>
       {words[index + 1]?.art && <link rel="preload" as="image" href={`/art/${words[index + 1].art}.webp`} />}
       <dialog ref={dialog} className="dialog" aria-labelledby="stop-title">
-        <h2 id="stop-title">Do you want to stop now?</h2>
-        <p>You have said {all.length} of {words.length} words. You will start from the first word next time.</p>
+        <h2 id="stop-title">Do you want to stop?</h2>
+        <p>You said {count(all.length, 'word')}. Next time, you will start again.</p>
         <div className="dialog__actions">
-          <button type="button" className="btn btn--primary" onClick={() => dialog.current?.close()}>Keep practising</button>
-          <a className="btn btn--secondary" href="/">Stop for today</a>
+          <button type="button" className="btn btn--primary" onClick={() => dialog.current?.close()}>Keep playing</button>
+          <a className="btn btn--secondary" href="/">Stop</a>
         </div>
       </dialog>
     </Shell>
@@ -256,22 +293,22 @@ export function Practice({ code }: { code: string }) {
       <div className="notice is-late" role="status">
         <img className="is-waking" src="/art/bird.webp" alt="" width="256" height="256" />
         <h1 className="section-title">Trill is waking up.</h1>
-        <p className="lede">This can take up to a minute the first time each day. The words will appear here.</p>
+        <p className="lede">Please wait. It can take one minute.</p>
       </div>
     </Shell>
   )
   if (opened === 'error') return (
     <Shell>
-      <Notice art="cloud" title="Trill could not open this session.">
-        <p className="lede" role="alert">Check the internet connection, then try again.</p>
+      <Notice art="cloud" title={HELP}>
+        <p className="lede" role="alert">Trill could not open this session. Check the internet connection, then try again.</p>
         <button type="button" className="btn btn--primary" onClick={again}>Try again</button>
       </Notice>
     </Shell>
   )
   if (opened === 'missing') return (
     <Shell>
-      <Notice art="key" title="This practice link does not work.">
-        <p className="lede">Check that the whole link was copied, or ask your therapist to send a new one.</p>
+      <Notice art="key" title={HELP}>
+        <p className="lede">This practice link does not work. Check that the whole link was copied, or ask your therapist to send a new one.</p>
         <SplitCta href="/">Go to the home page</SplitCta>
       </Notice>
     </Shell>
@@ -279,8 +316,8 @@ export function Practice({ code }: { code: string }) {
   const { session, board } = opened
   if (!session.words.length) return (
     <Shell>
-      <Notice art="clipboard" title={session.name ? `There are no words for ${session.name} yet.` : 'There are no words here yet.'}>
-        <p className="lede">Your therapist is still choosing them. This link will work as soon as the list is ready.</p>
+      <Notice art="clipboard" title="Your words are not ready yet.">
+        <p className="lede">For grown-ups: the therapist is still choosing the words. This link will work as soon as the list is ready.</p>
         <button type="button" className="btn btn--primary" onClick={again}>Check again</button>
       </Notice>
     </Shell>
