@@ -11,7 +11,12 @@ type Conflict = { context_info?: { conflicts?: { id: string } | { id: string }[]
 async function call(path: string, init?: RequestInit) {
   const base = await gateway('box')
   if (!base) throw new Error('The Box connector is not available.')
-  return fetch(base + path, { ...init, signal: AbortSignal.timeout(30_000) })
+  const send = () => fetch(base + path, { ...init, signal: AbortSignal.timeout(30_000) })
+  const res = await send()
+  // The gateway sometimes fails to reach Box for a moment. Only its own errors are tried again, because then Box has done nothing yet.
+  if (res.status < 500 || !(await res.clone().text()).includes('gateway error')) return res
+  await new Promise((done) => setTimeout(done, 1000))
+  return send()
 }
 const fail = async (res: Response) => new BoxError(res.status, await res.text())
 /** Box answers 409 with the item that already has the name. */

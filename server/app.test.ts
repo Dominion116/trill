@@ -20,10 +20,12 @@ const deepgram = createServer((req, res) => {
 })
 /** A stand-in for Box that keeps names and contents, and refuses a name that is taken. */
 const box = new Map<string, { name: string; parent: string; body: string }>()
+let boxAway = 0
 const boxServer = createServer((req, res) => {
   const parts: Buffer[] = []
   req.on('data', (d) => parts.push(d)).on('end', () => {
     const body = Buffer.concat(parts).toString('latin1'), send = (code: number, out: object) => { res.writeHead(code); res.end(JSON.stringify(out)) }
+    if (boxAway) return boxAway--, send(500, { error: 'gateway error: :oauth_unreachable' })
     const [, version] = req.url!.match(/^\/upload\/files\/(\d+)\/content$/) ?? [], [, wanted] = req.url!.match(/^\/2\.0\/files\/(\d+)\/content$/) ?? []
     if (wanted) return box.has(wanted) ? res.end(Buffer.from(box.get(wanted)!.body, 'latin1')) : send(404, {})
     if (version) return box.has(version) ? (box.get(version)!.body = body, send(201, { entries: [{ id: version }] })) : send(404, {})
@@ -209,7 +211,8 @@ test('the weekly run files real practices, and never replaces another child’s 
   const first = store.addChild(id, 'Ọlá', 'k', 'at the start')
   store.addChild(id, 'Not yet', 'k', 'at the start')
   says = 'key'; await attempt(first)
-  assert.deepEqual(await fileEveryReport(store), { filed: 1, failed: 0 })
+  boxAway = 1
+  assert.deepEqual(await fileEveryReport(store), { filed: 1, failed: 0 }, 'one failure at the gateway is tried again')
   assert.deepEqual(await fileEveryReport(store), { filed: 1, failed: 0 })
   const report = names()[2]
   assert.deepEqual([names().length, names()[1], report.startsWith('Ọlá, week ending ')], [3, 'Hill Top', true])
