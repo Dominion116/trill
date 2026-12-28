@@ -10,7 +10,7 @@
 ![Node version](https://img.shields.io/badge/Node.js->=24-3c873a?style=flat-square)
 ![TypeScript](https://img.shields.io/badge/TypeScript-blue?style=flat-square&logo=typescript&logoColor=white)
 
-[Try the demo](https://trill-busgz.sprites.app) • [How it works](#how-it-works) • [Why a Sprite](#why-it-runs-on-a-sprite) • [Privacy](#privacy) • [Get started](#get-started)
+[Try the demo](https://trill-busgz.sprites.app) • [Test it](#test-it-yourself) • [How it works](#how-it-works) • [Why a Sprite](#why-it-runs-on-a-sprite) • [Privacy](#privacy) • [Get started](#get-started)
 
 ![A practice card shows a ring. Trill heard "wing", gives a tip and offers another try.](./docs/practice.png)
 
@@ -22,14 +22,33 @@ Trill is an agent that fills that gap. A child says ten words aloud, and Trill l
 
 Trill was built for Fly.io Hack-mas 2026.
 
-## Try it in a minute
+## Test it yourself
 
-1. Open the [demo](https://trill-busgz.sprites.app) and choose **Try a full practice session**. You do not need an account.
-2. When you see the ring, say "wing". Trill notices the slip and gives you a tip.
-3. Finish the ten words and choose **See what a therapist sees after this session**. Your slips are there to play back.
-4. Open Ada's page and choose **File it in Box** to file her report.
+You need a microphone and about five minutes. The demo needs no account, and it uses the real listening and scoring. Only the children in it are made up.
 
-Each visitor gets a private copy of the sample practice, so nobody else can hear you or change what you see.
+**As a child**
+
+1. Open the [demo](https://trill-busgz.sprites.app), choose **Try a word**, then **Try a full practice session**.
+2. Choose **Let's go**, allow the microphone, say hello and choose **Start**.
+3. Say each word on its card. When you see the ring, say "wing". Trill notices the slip and gives you a tip.
+4. Finish the ten words to see your stars.
+
+**As a therapist**
+
+5. Choose **See what a therapist sees after this session**. Find **Guest** on the board and play back your slips.
+6. Open Ada's page and choose **File it in Box** to file her report.
+7. Go back to the board, choose **Add a child**, pick a sound and open the practice link that you get. That child's tries now show on your board.
+
+**As a parent**
+
+8. On the board, choose **Share link** beside any child, then **Parent's summary**.
+
+Each visitor gets a private copy of the sample practice, so nobody else can hear you or change what you see. Your recordings are deleted after an hour, and your copy a day after your last visit.
+
+> [!NOTE]
+> There is no public sign-up, because a real practice holds children's recordings. The **Sign in** page is for practices that were [set up on the server](#get-started). Children and parents never sign in. They open the link that their therapist sends.
+
+The same app is also at [trillspeech.pages.dev](https://trillspeech.pages.dev), which passes every request to the Sprite.
 
 ## How it works
 
@@ -163,6 +182,7 @@ The sample practice works without connectors, but scoring and filing do not, and
 | `server/connectors.ts`, `server/box.ts` | Calls to Deepgram and Box through the gateway |
 | `server/db.ts` | Storage, and the rules for deleting recordings |
 | `server/filing.ts`, `server/report.ts` | The weekly reports |
+| `cloudflare/_worker.js` | The second address, which passes requests to the Sprite |
 | `src/practice/words.ts` | The word pairs and the tip for each sound |
 | `src/pages/` | The screens for children, parents and therapists |
 
