@@ -52,3 +52,11 @@ export const openSessions: Record<string, Session> = {
     ],
   },
 }
+
+/** The pairs an adult reads aloud, right and wrong, to measure how well the scoring works. */
+export const checkPairs: Word[] = [
+  pick('k', 'key'), pick('r', 'ring'), pick('f', 'fan'), pick('s', 'sea'), pick('sh', 'ship'),
+  pick('s', 'sun'), pick('s', 'sock'), { sound: 's', word: 'mouse', pair: 'mouth', art: 'mouse' }, pick('r', 'rock'), pick('r', 'red'),
+  pick('k', 'car'), pick('k', 'cap'), pick('k', 'corn'), pick('f', 'four'), pick('f', 'fork'),
+  pick('l', 'light'), pick('th', 'three'), pick('sh', 'shell'), pick('sh', 'shoe'), { sound: 'k', word: 'bike', pair: 'bite', art: 'bike' },
+]

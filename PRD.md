@@ -114,8 +114,8 @@ Phase 1 (the interface, on sample data) is built **on the local PC**. From Phase
 
 | Part | Choice |
 |---|---|
-| Runtime | One Sprite running a Node 22 service registered as `http` on port 8080 (`sprite-env service register http --port 8080 --protocol http -- node dist/server.js`). The service restarts on every wake |
-| Server | Fastify `^5.12.8`, `@fastify/static` `^11.0.0` (serves the built front end), `@fastify/multipart` `^10.1.10` (audio uploads), zod `^4.6.7`. TypeScript `^5.9.3`, run with tsx `^4.23.15` in development |
+| Runtime | One Sprite running a Node 26 service registered as `http` on port 8080 (`sprite-env services create http --http-port 8080 -- node server/main.ts`). Node runs the TypeScript directly, so the server has no build step. The service restarts on every wake |
+| Server | Fastify `^5.12.8`, `@fastify/static` `^11.0.0` (serves the built front end), clips are sent as plain audio request bodies. TypeScript `^5.9.3` |
 | Front end | React `^19.3.1`, Vite `^8.3.6`, `@vitejs/plugin-react` `^6.2.1`, plain CSS. Audio recorded with the browser's MediaRecorder |
 | Storage | SQLite file on the Sprite's persistent disk for practices, children, targets and scores. Flagged clips are stored as files on the disk |
 | Connectors | **Deepgram** (`/v1/listen` for speech to text with word confidence; `/v1/speak` for the spoken tips). **Box** (OAuth; weekly reports filed per practice) |
@@ -126,6 +126,8 @@ Connectors are called from the server at `http://sprite.internal/v1/gateway/<pro
 **Limits to respect:**
 - Deepgram connector request bodies are capped at 32 MB, with a 120 s timeout. One-word clips are tiny.
 - Box uploads are capped at 50 MiB.
+- The Box connector can read, create folders and upload, but **cannot delete**. Trill can replace a report but never remove one, so reports hold a nickname and scores only, and the docs must say that a report is deleted in Box itself.
+- The gateway sometimes answers 502 for a moment, so the server tries once more.
 - Box refresh tokens expire after 60 days of no use.
 
 ## 7. Why it runs on a Sprite

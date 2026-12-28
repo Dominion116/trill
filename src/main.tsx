@@ -15,6 +15,7 @@ import { Therapist } from './pages/Therapist'
 import { Child } from './pages/Child'
 import { Parent } from './pages/Parent'
 import { Docs } from './pages/Docs'
+import { Check } from './pages/Check'
 import { NotFound } from './pages/NotFound'
 
 const path = location.pathname.replace(/\/+$/, '') || '/'
@@ -26,6 +27,7 @@ const page = path === '/' ? <Landing />
   : path === '/app' ? <Entry />
   : path === '/app/therapist' ? <Therapist />
   : path === '/docs' ? <Docs />
+  : path === '/check' ? <Check />
   : child ? <Child code={child} />
   : parent ? <Parent code={parent} />
   : practice ? <Practice code={practice} />

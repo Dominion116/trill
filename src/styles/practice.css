@@ -95,3 +95,13 @@
   .play__art { height: 36svh; }
   .play__say { min-height: 5rem; }
 }
+
+/* Voice check, a private page for adults. */
+.check { display: grid; gap: 24px; justify-items: start; align-content: start; padding-block: clamp(32px, 6vw, 72px); min-height: calc(100svh - 2 * clamp(8px, 3vw, 48px)); }
+.check > * { max-width: 100%; min-width: 0; }
+.check > .lede { max-width: 44rem; }
+.check section { width: 100%; }
+.check__actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.check__table { overflow-x: auto; margin-block-start: 16px; }
+.check table { border-collapse: collapse; width: 100%; }
+.check th, .check td { text-align: start; padding: 10px 16px 10px 0; border-block-end: 1px solid var(--color-hairline); }
