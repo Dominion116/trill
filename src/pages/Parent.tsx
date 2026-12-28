@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { count } from '../components/caseload'
+import { LegalLinks } from '../components/legal'
 import { Sparkle, SplitCta, vars } from '../components/ui'
 import { api, zone } from '../practice/api'
 import { complete, useLoaded } from '../practice/store'
@@ -89,6 +90,7 @@ export function Parent({ code }: { code: string }) {
             </section>
           </main>
         )}
+        <footer className="wrap"><LegalLinks /></footer>
       </div>
     </div>
   )

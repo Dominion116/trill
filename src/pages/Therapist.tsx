@@ -212,7 +212,6 @@ function Board() {
 
 export function Therapist() {
   const { status } = usePractice()
-  useEffect(() => { document.title = 'Caseload | Trill' }, [])
   useEffect(() => { if (status === 'out') location.replace('/app') }, [status])
   return <Board />
 }

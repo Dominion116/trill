@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Arrow, Bird, Header, Sparkle, SoundTile, SplitCta, StepCard, vars } from '../components/ui'
 import { PairGame } from '../components/PairGame'
 import { Board } from '../components/Board'
@@ -80,7 +80,6 @@ function MotionRow({ name, use, dur, ease }: { name: string; use: string; dur: s
 }
 
 export function Design() {
-  useEffect(() => { document.title = 'Design system | Trill' }, [])
   return (
     <div className="frame">
       <a className="skip-link" href="#main">Skip to the main content</a>
