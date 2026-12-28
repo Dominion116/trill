@@ -1,5 +1,6 @@
 const canPlay = 'AudioContext' in window
-export const canSpeak = 'speechSynthesis' in window
+const hasVoice = 'speechSynthesis' in window
+export const canSpeak = canPlay || hasVoice
 
 let playing: AudioBufferSourceNode | undefined
 let turn = 0
@@ -9,25 +10,19 @@ let talkedAt = -Infinity
 /** Whether Trill is speaking, or stopped a moment ago. The microphone must not take that voice for the child's. */
 export function talking() {
   const now = performance.now()
-  if (playing || (canSpeak && speechSynthesis.speaking && now < voiceEnds)) talkedAt = now
+  if (playing || (hasVoice && speechSynthesis.speaking && now < voiceEnds)) talkedAt = now
   return now - talkedAt < 200
 }
 
-/** Reads a word aloud with the browser's own voice. */
+/** Reads a line with the browser's own voice, for when Trill's voice cannot be played. */
 export function speak(text: string) {
-  if (!canSpeak) return
+  if (!hasVoice) return
   speechSynthesis.cancel()
   const u = new SpeechSynthesisUtterance(text)
   u.lang = 'en-GB'
   u.rate = 0.85
   voiceEnds = performance.now() + 2000 + text.length * 120
   speechSynthesis.speak(u)
-}
-
-/** Reads a line aloud after the birdsong, unless something else happens first. */
-export function speakAfterTrill(text: string) {
-  const mine = turn
-  setTimeout(() => { if (mine === turn) speak(text) }, 850)
 }
 
 let ctx: AudioContext | undefined
@@ -42,24 +37,59 @@ export function hush() {
   turn++
   playing?.stop()
   playing = undefined
-  if (canSpeak) speechSynthesis.cancel()
+  if (hasVoice) speechSynthesis.cancel()
 }
-/** Plays a spoken message from the server. If it cannot be played soon, the browser's own voice reads the text. */
-export async function say(url: string, text: string) {
+const fetched = new Map<string, Promise<ArrayBuffer>>()
+function load(url: string) {
+  let line = fetched.get(url)
+  if (!line) {
+    line = fetch(url, { signal: AbortSignal.timeout(20_000) }).then((res) => {
+      if (!res.ok) throw new Error(String(res.status))
+      return res.arrayBuffer()
+    })
+    fetched.set(url, line)
+    line.catch(() => fetched.delete(url))
+  }
+  return line
+}
+/** Fetches lines before they are needed, a few at a time. */
+export function prepare(urls: string[]) {
+  if (!canPlay) return
+  const left = [...urls]
+  for (let i = 0; i < 3; i++) void (async () => {
+    for (let url = left.shift(); url; url = left.shift()) await load(url).catch(() => {})
+  })()
+}
+
+const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))
+/** How long the birdsong lasts, so that a line can follow it. */
+export const TRILL_MS = 850
+
+/** Plays a line from the server. If it cannot be played soon, the browser's own voice reads the text. */
+export async function say(url: string, text: string, delay = 0) {
   hush()
-  const mine = turn
+  const mine = turn, pause = wait(delay)
   try {
     if (!ctx) throw new Error('Sound is not ready.')
-    const res = await fetch(url, { signal: AbortSignal.timeout(4000) })
-    if (!res.ok) throw new Error(String(res.status))
-    const buffer = await ctx.decodeAudioData(await res.arrayBuffer())
+    const line = await Promise.race([load(url), wait(4000).then(() => { throw new Error('The line is late.') })])
+    // Decoding empties what it is given, so it gets a copy.
+    const buffer = await ctx.decodeAudioData(line.slice(0))
+    await pause
     if (mine !== turn) return
     const source = (playing = ctx.createBufferSource())
     source.buffer = buffer
     source.connect(ctx.destination)
     source.onended = () => { if (playing === source) playing = undefined }
     source.start()
-  } catch { if (mine === turn) speak(text) }
+  } catch {
+    await pause
+    if (mine === turn) speak(text)
+  }
+}
+/** Reads one word aloud. Call it from a tap. */
+export function sayWord(word: string) {
+  wakeSound()
+  void say(`/api/word/${encodeURIComponent(word)}`, word)
 }
 
 /** Plays a short birdsong trill: a quick run of falling chirps. */

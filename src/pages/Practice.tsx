@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Bird, Sparkle, SplitCta, vars } from '../components/ui'
 import { api, zone } from '../practice/api'
-import { feedback, type Phase } from '../practice/feedback'
+import { count, ending, feedback, greeting, HELP, lineFor, needsWord, type Line, type Phase } from '../practice/feedback'
 import { useRecorder } from '../practice/recorder'
 import { openDemo, useLoaded } from '../practice/store'
 import type { Label, Session } from '../practice/words'
-import { canSpeak, hush, say, speak, speakAfterTrill, trill, wakeSound } from '../sound'
+import { canSpeak, hush, prepare, say, speak, trill, TRILL_MS, wakeSound } from '../sound'
 
 const fills = ['orange', 'sky', 'pink', 'lilac']
 
@@ -43,14 +43,6 @@ function Shell({ children, top, note }: { children: ReactNode; top?: ReactNode; 
   )
 }
 
-const HELP = 'Please ask a grown-up to help.'
-const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
-/** The last screen, on the page and aloud. */
-const ending = (name: string, stars: number, words: number) => ({
-  title: `Well done${name && `, ${name}`}! ${stars ? `You got ${count(stars, 'star')}.` : 'You tried so hard.'}`,
-  text: words === 1 ? 'You said your word.' : `You said all ${words} words.`,
-})
-
 const privacy = (s: Session) =>
   `For grown-ups: Trill sends each recording to Deepgram to be scored. A try that goes wrong is kept for ${s.demo ? 'an hour in this demo' : 'the therapist for up to 30 days'}, and clear tries are not kept.`
 
@@ -84,17 +76,28 @@ function Game({ session, board }: { session: Session; board: boolean }) {
   }, [phase])
   useEffect(() => () => { run.current++; hush() }, [])
 
+  const lineUrl = (line: Line, w = word, last = false, stars = 0) =>
+    `/api/session/${code}/say?${new URLSearchParams({ line, ...(needsWord(line) && { word: w.word }), ...(last && { last: '1' }), ...(stars && { stars: String(stars) }) })}`
+  const tell = (line: Line, { w = word, last = false, stars = 0, delay = 0 } = {}) =>
+    void say(lineUrl(line, w, last, stars), lineFor(line, { word: w, last, stars, words: words.length }), delay)
+
+  // Each line takes a few seconds to make the first time, so the lines for this word are fetched while the child is busy.
+  useEffect(() => {
+    const next = words[index + 1]
+    prepare([
+      ...(index ? [] : [lineUrl('hello'), lineUrl('check'), lineUrl('heard'), lineUrl('ready'), lineUrl('help'), lineUrl('failed'), lineUrl('silent'), lineUrl('unclear'), lineUrl('unclear', word, true), lineUrl('word')]),
+      lineUrl('correct'), lineUrl('slip'), lineUrl('other'), lineUrl('slip', word, true), lineUrl('other', word, true),
+      ...(next ? [lineUrl('word', next)] : [lineUrl('done', word, false, total), lineUrl('done', word, false, total + 1)]),
+    ])
+  }, [index])
+
   // Many children cannot read yet, so the screens before the first word are spoken too.
   const checking = stage === 'check' && mic.state === 'on'
   const stuck = mic.state === 'blocked' || mic.state === 'missing' || mic.state === 'unsupported'
   useEffect(() => {
     if (!checking && !stuck) return
-    hush()
-    speak(stuck ? HELP : mic.heard ? 'I can hear you! Now tap start.' : 'Say hello to me.')
+    tell(stuck ? 'help' : mic.heard ? 'heard' : 'check')
   }, [checking, stuck, mic.heard])
-
-  const spoken = (p: Phase, final: boolean) =>
-    `/api/session/${code}/say?${new URLSearchParams({ word: word.word, phase: p, last: final ? '1' : '0' })}`
 
   const listen = async () => {
     if (phase === 'listening') return mic.stop()
@@ -104,7 +107,7 @@ function Game({ session, board }: { session: Session; board: boolean }) {
     wakeSound()
     setAttempt(now)
     setPhase('listening')
-    let next: Phase
+    let next: Label | 'silent' | 'failed'
     try {
       const clip = await mic.record()
       if (id !== run.current) return
@@ -115,14 +118,8 @@ function Game({ session, board }: { session: Session; board: boolean }) {
     } catch { next = 'failed' }
     if (id !== run.current) return
     setPhase(next)
-    const f = feedback(next, word, now >= 1), line = `${f.title} ${f.text}`
-    if (next === 'correct') {
-      trill()
-      speakAfterTrill(line)
-    } else {
-      if (next === 'failed') speak(line)
-      else void say(spoken(next, now >= 1), line)
-    }
+    if (next === 'correct') trill()
+    tell(next, { last: (next === 'slip' || next === 'other' || next === 'unclear') && now >= 1, delay: next === 'correct' ? TRILL_MS : 0 })
   }
 
   const advance = () => {
@@ -131,14 +128,13 @@ function Game({ session, board }: { session: Session; board: boolean }) {
     setAttempt(0)
     setPhase('ready')
     if (index + 1 < words.length) {
-      speak(words[index + 1].word)
+      tell('word', { w: words[index + 1] })
       return setIndex(index + 1)
     }
     setStage('done')
     mic.close()
     trill()
-    const end = ending(session.name, total, words.length)
-    speakAfterTrill(`${end.title} ${end.text}`)
+    tell('done', { stars: total, delay: TRILL_MS })
   }
 
   if (stage === 'done') {
@@ -173,15 +169,12 @@ function Game({ session, board }: { session: Session; board: boolean }) {
 
   if (stage === 'check' || mic.state !== 'on') {
     const start = () => {
-      const { title, text } = feedback('ready', word, false)
-      hush()
       setPhase('ready')
       setStage('play')
       wakeSound()
-      speak(`${title} ${text}`)
+      tell('ready')
     }
-    const hello = session.name ? `Hello, ${session.name}. Let’s play with words.` : 'Hello. Let’s play with words.'
-    const plan = `You will say ${count(words.length, 'word')}. I will listen.`
+    const hello = greeting(session.name, words.length)
     const problem = {
       blocked: 'Trill cannot use the microphone. Allow the microphone for this page in the browser settings, then try again.',
       missing: 'Trill cannot find a microphone. Connect one, or close other apps that are using it, then try again.',
@@ -200,9 +193,9 @@ function Game({ session, board }: { session: Session; board: boolean }) {
       <Shell note={note}>
         {word.art && <link rel="preload" as="image" href={`/art/${word.art}.webp`} />}
         <Notice art={on && mic.heard ? 'star' : 'bird'} title={
-          !on ? hello : mic.heard ? 'I can hear you!' : 'Say hello to me.'}>
+          !on ? hello.title : mic.heard ? 'I can hear you!' : 'Say hello to me.'}>
           <p className="lede" role="status">
-            {!on ? plan : mic.heard ? 'You are ready to play.' : 'Watch the bar move.'}
+            {!on ? hello.text : mic.heard ? 'You are ready to play.' : 'Watch the bar move.'}
           </p>
           {on && <div className="meter" ref={level} aria-hidden="true"><span /></div>}
           {!on
@@ -212,7 +205,7 @@ function Game({ session, board }: { session: Session; board: boolean }) {
             : <button type="button" className={`btn btn--big ${mic.heard ? 'btn--primary' : 'btn--secondary'}`} onClick={start}>
                 {mic.heard ? 'Start' : 'Skip this'}
               </button>}
-          {!on && canSpeak && <button type="button" className="btn btn--secondary" onClick={() => { hush(); speak(`${hello} ${plan} Tap the big button.`) }}>Hear this</button>}
+          {!on && canSpeak && <button type="button" className="btn btn--secondary" onClick={() => { wakeSound(); tell('hello') }}>Hear this</button>}
         </Notice>
       </Shell>
     )
@@ -260,7 +253,7 @@ function Game({ session, board }: { session: Session; board: boolean }) {
               </div>
             )}
             {canSpeak && phase !== 'listening' && !busy && (
-              <button type="button" className="btn btn--secondary" onClick={() => { hush(); speak(word.word) }}>Hear the word</button>
+              <button type="button" className="btn btn--secondary" onClick={() => { wakeSound(); tell('word') }}>Hear the word</button>
             )}
           </div>
         </div>

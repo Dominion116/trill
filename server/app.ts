@@ -1,16 +1,16 @@
-import { createHash } from 'node:crypto'
-import { appendFile, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { appendFile, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify'
 import serveStatic from '@fastify/static'
-import { feedback, spoken } from '../src/practice/feedback.ts'
-import { checkPairs, LIMIT, positions, soundNames, type Position, type Word } from '../src/practice/words.ts'
-import { gateway, listen, speak } from './connectors.ts'
+import { lineFor, lines, needsWord } from '../src/practice/feedback.ts'
+import { checkPairs, knownWords, LIMIT, positions, soundNames, type Position, type Word } from '../src/practice/words.ts'
+import { gateway, listen } from './connectors.ts'
 import type { Change, Store } from './db.ts'
 import { fileReport, readReport } from './filing.ts'
 import { limiter } from './limits.ts'
 import { fillHead, robots, sitemap } from './pages.ts'
 import { clean, label } from './scoring.ts'
+import { openSpeech } from './speech.ts'
 
 const HOUR = 3_600_000
 const text = (max: number) => ({ type: 'string', minLength: 1, maxLength: max, pattern: '\\S' })
@@ -31,9 +31,6 @@ const zoneOf = (req: FastifyRequest) => {
 }
 
 export async function buildApp({ store, data, dist, check = false }: { store: Store; data: string; dist: string; check?: boolean }) {
-  const speech = join(data, 'speech')
-  await mkdir(speech, { recursive: true })
-
   // Only warnings are logged, and never addresses, because practice links contain a child's code.
   const app = Fastify({ logger: { level: 'warn' }, bodyLimit: 512 * 1024 })
 
@@ -47,7 +44,7 @@ export async function buildApp({ store, data, dist, check = false }: { store: St
   // The demo is open to anyone, so these limits protect the Deepgram credit.
   const mayListen = limiter(120, HOUR), mayDemoListen = limiter(3000, 24 * HOUR), mayDemo = limiter(300, HOUR), mayGuess = limiter(30, HOUR / 6)
   const mayFile = limiter(20, HOUR), mayDemoFile = limiter(60, HOUR)
-  const mayMakeSpeech = limiter(300, HOUR)
+  const speech = await openSpeech(data, limiter(300, HOUR))
 
   app.addHook('onSend', async (req, reply) => {
     reply.headers({ 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'permissions-policy': 'microphone=(self)' })
@@ -170,23 +167,21 @@ export async function buildApp({ store, data, dist, check = false }: { store: St
     return { label: result }
   })
 
-  /** Reads feedback aloud. Only Trill's own messages can be asked for, and each one is made once and then kept. */
-  app.get<Code & { Querystring: { word?: string; phase?: string; last?: string } }>('/api/session/:code/say', async (req, reply) => {
-    const phase = spoken.find((p) => p === req.query.phase), found = card(req.params.code, req.query.word)
-    if (!found || !phase) return missing(reply)
-    const { title, text } = feedback(phase, found.word, req.query.last === '1')
-    const line = `${title} ${text}`
-    const file = join(speech, `${createHash('sha256').update(line).digest('hex')}.mp3`)
-    let sound: Buffer | undefined = await readFile(file).catch(() => undefined)
-    if (!sound) {
-      if (!mayMakeSpeech()) return reply.code(429).send({ error: 'Please try again later.' })
-      sound = await speak(line)
-      const part = `${file}.${process.hrtime.bigint()}`
-      await writeFile(part, sound)
-      await rename(part, file)
-    }
+  const sendSpeech = async (reply: FastifyReply, line: string) => {
+    const sound = await speech(line)
+    if (!sound) return reply.code(429).send({ error: 'Please try again later.' })
     return reply.header('cache-control', 'private, max-age=86400').type('audio/mpeg').send(sound)
+  }
+  /** Reads a line of a session aloud. Only Trill's own lines can be asked for. */
+  app.get<Code & { Querystring: { line?: string; word?: string; last?: string; stars?: string } }>('/api/session/:code/say', async (req, reply) => {
+    const { query } = req, session = store.session(req.params.code, 'UTC'), line = lines.find((l) => l === query.line)
+    if (!session || !line) return missing(reply)
+    const word = session.words.find((w) => w.word === query.word), words = session.words.length, stars = Number(query.stars ?? 0)
+    if ((needsWord(line) && !word) || !Number.isInteger(stars) || stars < 0 || stars > words) return missing(reply)
+    return sendSpeech(reply, lineFor(line, { word, last: query.last === '1', words, stars }))
   })
+  app.get<{ Params: { word: string } }>('/api/word/:word', async (req, reply) =>
+    knownWords.has(req.params.word) ? sendSpeech(reply, `${req.params.word}.`) : missing(reply))
 
   /** The voice check, for adults only. It is off unless TRILL_CHECK is set, because each clip costs two Deepgram requests. */
   if (check) app.post<{ Querystring: { card?: string; said?: string } }>('/api/check', async (req, reply) => {

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { canSpeak, speak, trill } from '../sound'
+import { canSpeak, sayWord, trill } from '../sound'
 
 export const vars = (v: Record<`--${string}`, string | number>) => v as CSSProperties
 
@@ -91,7 +91,7 @@ export type Sound = { id: string; sound: string; word: string; fill: string; lay
 export function SoundTile({ item }: { item: Sound }) {
   const [bouncing, bounce] = useOneShot('is-bouncing', 800)
   return (
-    <button type="button" className={`tile ${bouncing}`} onClick={() => { bounce(); speak(item.word) }}
+    <button type="button" className={`tile ${bouncing}`} onClick={() => { bounce(); sayWord(item.word) }}
       aria-label={canSpeak ? `Hear the word “${item.word}”, which practises the ${item.sound} sound` : `${item.sound} as in ${item.word}`}>
       <span className="tile__face" style={vars({ '--fill': item.fill })}><Scene layers={item.layers} /></span>
       <span className="tile__label">{item.sound}, as in “{item.word}”</span>

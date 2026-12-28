@@ -37,12 +37,12 @@ export const privacy: LegalDoc = {
     { id: 'others', title: 'These companies receive some information.', blocks: [
       { head: ['Company', 'What it receives', 'Why'], rows: [
         ['Fly.io', 'Everything in the table above, and your IP address when you visit', 'It runs the server that Trill lives on.'],
-        ['Deepgram', 'Each recording, and the text of each spoken tip, without a name', 'It turns speech into text and reads the tips aloud.'],
+        ['Deepgram', 'Each recording, and the text of each line that Trill reads aloud, without a name', 'It turns speech into text and gives Trill its voice.'],
         ['Box', 'Weekly reports, with a nickname, scores and the therapist’s note', 'It keeps the reports for the practice.'],
       ] },
       'Deepgram keeps opted-out recordings [only for as long as it needs to process them](https://developers.deepgram.com/docs/the-deepgram-model-improvement-partnership-program).',
       'These companies may handle information in other countries, including the United States.',
-      'Your browser reads single words aloud with its own voice. Some browsers send that text to the company that makes them. The text is a word from the list, and never a recording.',
+      'If Trill’s voice cannot be played, your browser reads the line with its own voice. Some browsers send that text to the company that makes them. The text never includes a name or a recording.',
     ] },
     { id: 'cookies', title: 'Trill uses one cookie.', blocks: [
       'The cookie is called “trill”. It keeps a therapist signed in, or keeps your copy of the demo open, for up to 30 days. Trill cannot do either without it, so there is nothing to accept or refuse. It is set only when you sign in, open the demo or try a session.',

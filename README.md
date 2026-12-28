@@ -49,7 +49,7 @@ flowchart LR
   subgraph sprite [One Fly.io Sprite]
     trill[Trill server] --- db[(Scores and flagged clips)]
   end
-  trill -- speech to text, spoken tips --> deepgram[Deepgram connector]
+  trill -- speech to text, spoken lines --> deepgram[Deepgram connector]
   trill -- weekly PDF reports --> box[Box connector]
   therapist([Therapist's board]) --> trill
 ```
@@ -61,7 +61,7 @@ flowchart LR
 Trill is for children aged 4 to 10, and many of them cannot read yet. Their screens are written and spoken for them:
 
 - **The words are easy.** Each sentence holds one idea and has eight words or fewer in the feedback and tips. A test checks this on every change.
-- **Trill reads the screens aloud.** It speaks the instructions, every new word, the tips, the praise and the final score.
+- **Trill reads the screens aloud.** It speaks the instructions, every new word, the tips, the praise and the final score, in a natural voice from Deepgram.
 - **The tips use things that children know.** For the r sound, Trill says "Pull your tongue back. Growl like a lion."
 - **Nobody fails.** A child who earns no stars still hears "Well done! You tried so hard."
 - **Adult text is kept apart.** Notes for parents begin with "For grown-ups", and a problem screen asks the child to fetch one.
@@ -84,7 +84,7 @@ Parents and therapists have their own pages, which are written for adults.
 - Recordings of clear words are never saved. Only the score is.
 - A flagged recording is deleted a minute after the therapist marks it as heard, or after 30 days. In the demo it is deleted after an hour.
 - Expired recordings are never served, even if the Sprite was asleep when they expired.
-- Deepgram receives each clip to turn it into text. Box receives reports, and never recordings.
+- Deepgram receives each clip to turn it into text, and the lines that Trill reads aloud, which never include a name. Box receives reports, and never recordings.
 - No child's voice is used in the demo or in our materials.
 
 > [!NOTE]
@@ -112,6 +112,7 @@ git clone https://github.com/Dominion116/trill.git && cd trill
 npm ci
 npm run build
 npm run add-practice   # asks for a practice name and a passcode
+npm run make-speech    # makes Trill's voice for the built-in words, so nobody waits
 ```
 
 **4. Start the service** and schedule the weekly reports from the same console:
@@ -144,7 +145,7 @@ npm start      # the server, on port 8080
 npm run dev    # the site, which reloads as you edit
 ```
 
-The sample practice works without connectors, but scoring, spoken tips and filing do not. Run `npm test` for the server tests, which use stand-ins for Deepgram and Box.
+The sample practice works without connectors, but scoring and filing do not, and your browser's own voice reads aloud. Run `npm test` for the server tests, which use stand-ins for Deepgram and Box.
 
 ### Settings
 

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { canSpeak, speak } from '../sound'
+import { canSpeak, sayWord } from '../sound'
 
 const flagged = [
   { day: 'Monday', target: 'key', heard: 'tea' },
@@ -29,7 +29,7 @@ export function Board() {
           {flagged.map((f) => (
             <li key={f.day}>
               {canSpeak && (
-                <button type="button" className="round-btn round-btn--primary board__play" onClick={() => speak(f.heard ?? f.target)}
+                <button type="button" className="round-btn round-btn--primary board__play" onClick={() => sayWord(f.heard ?? f.target)}
                   aria-label={`Play the sample try at “${f.target}” from ${f.day}`}>
                   <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4.500 2.300v11.400c0 .6.700 1 1.200.6l8-5.700a.8.8 0 0 0 0-1.200l-8-5.700c-.5-.4-1.200 0-1.200.6Z" /></svg>
                 </button>
@@ -46,7 +46,7 @@ export function Board() {
         </button>
         <p className="sr-only" role="status">{moved ? 'Ada will practise k in the middle of words.' : ''}</p>
       </div>
-      <p className="board__note">Ada is not a real child. This is sample data{canSpeak && ', read aloud by your browser'}.</p>
+      <p className="board__note">Ada is not a real child. This is sample data{canSpeak && ', read aloud by a computer voice'}.</p>
     </div>
   )
 }

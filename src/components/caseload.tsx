@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import encodeQR from 'qr'
 import { dismissUnsaved, signOut, undoReview, usePractice, type Child, type Flag } from '../practice/store'
-import { canSpeak, speak } from '../sound'
+import { canSpeak, sayWord } from '../sound'
 
 const words = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten']
 export const count = (n: number) => words[n] ?? String(n)
@@ -21,7 +21,7 @@ function PlayButton({ flag, label }: { flag: Flag; label: string }) {
   const [failed, setFailed] = useState(false)
   if (!flag.clip && !canSpeak) return null
   const play = () => {
-    if (!flag.clip) return speak(flag.heard ?? flag.target)
+    if (!flag.clip) return sayWord(flag.heard ?? flag.target)
     const a = audio.current!
     a.currentTime = 0
     a.play().then(() => setFailed(false), () => setFailed(true))
