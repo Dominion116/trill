@@ -150,7 +150,7 @@ export function Landing() {
             <a className="btn btn--primary" href="#try">Try a word</a>
             <div className="closing__bar">
               <p>Trill is open source under the MIT licence.</p>
-              <a href="/design">View the design system</a>
+              <p><a href="/docs">Read the guide</a> <span aria-hidden="true">·</span> <a href="/design">View the design system</a></p>
               <p>The pictures are from <a href="https://github.com/microsoft/fluentui-emoji">Fluent Emoji by Microsoft</a>.</p>
             </div>
           </div>

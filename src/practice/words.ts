@@ -1,46 +1,54 @@
-export type Word = { word: string; pair: string; sound: string; art: string }
+export type Word = { word: string; pair: string; sound: string; art?: string }
 export type Session = { name: string; focus: string; days: number; words: Word[] }
+
+export const soundNames = ['s', 'r', 'k', 'f', 'l', 'th', 'sh'] as const
+export const positions = ['at the start', 'in the middle', 'at the end'] as const
+export type Position = (typeof positions)[number]
+export const describe = (sound: string, position: string) => `${sound} ${position} of words`
 
 /** What the child hears after a slip on each sound. */
 export const tips: Record<string, string> = {
-  k: 'Lift the back of your tongue.',
-  r: 'Pull your tongue back and keep your lips still.',
-  f: 'Rest your top teeth on your bottom lip and blow.',
   s: 'Keep your tongue behind your teeth and let the air hiss.',
+  r: 'Pull your tongue back and keep your lips still.',
+  k: 'Lift the back of your tongue.',
+  f: 'Rest your top teeth on your bottom lip and blow.',
+  l: 'Put the tip of your tongue just behind your top teeth.',
+  th: 'Put your tongue between your teeth and blow gently.',
   sh: 'Round your lips and make a quiet, long sound.',
 }
 
-const w = (sound: string, word: string, pair: string, art = word): Word => ({ sound, word, pair, art })
+/** Built-in minimal pairs, written as "word/pair" or "word/pair/picture". */
+const bank: Record<string, string> = {
+  's at the start': 'sun/ton sea/tea sock/tock sail/tail/sailboat six/ticks sew/toe/thread sick/tick sad/tad soap/taupe seal/teal',
+  's at the end': 'mouse/mouth face/faith',
+  'r at the start': 'ring/wing rock/wok rain/wane rose/woes red/wed rail/whale read/weed ride/wide/bike right/white rest/west',
+  'k at the start': 'key/tea car/tar cake/take corn/torn cap/tap kite/tight can/tan coat/tote cool/tool call/tall',
+  'k in the middle': 'bacon/baton parking/parting monkey/Monty biking/biting/bike',
+  'k at the end': 'bike/bite lock/lot rock/rot sick/sit',
+  'f at the start': 'fan/pan fork/pork fire/pyre foot/put file/pile fox/pox face/pace fries/prize four/pour full/pull',
+  'f in the middle': 'coffee/copy',
+  'f at the end': 'leaf/leap laugh/lap',
+  'l at the start': 'light/white lock/wok lip/whip/mouth letter/wetter leap/weep',
+  'th at the start': 'three/free thought/fought thirst/first thread/Fred',
+  'sh at the start': 'ship/sip shell/sell shoe/Sue sheep/seep shower/sour shore/sore shock/sock',
+}
 
-/** Sample sessions, keyed by the code in the practice link. The server replaces these in Phase 4. */
-export const sessions: Record<string, Session> = {
-  ada: {
-    name: 'Ada', focus: 'k at the start of words', days: 4,
-    words: [
-      w('k', 'key', 'tea'), w('k', 'car', 'tar'), w('k', 'cake', 'take'), w('k', 'corn', 'torn'), w('k', 'cap', 'tap'),
-      w('k', 'kite', 'tight'), w('k', 'can', 'tan'), w('k', 'coat', 'tote'), w('k', 'cool', 'tool'), w('k', 'call', 'tall'),
-    ],
-  },
+export function builtIn(sound: string, position: string): Word[] {
+  return (bank[`${sound} ${position}`] ?? '').split(' ').filter(Boolean).map((entry) => {
+    const [word, pair, art = word] = entry.split('/')
+    return { sound, word, pair, art }
+  })
+}
+
+const pick = (sound: string, word: string) => builtIn(sound, 'at the start').find((w) => w.word === word)!
+
+/** Sessions that do not belong to a child on the caseload. */
+export const openSessions: Record<string, Session> = {
   try: {
     name: '', focus: 'a mix of sounds', days: 0,
     words: [
-      w('k', 'key', 'tea'), w('r', 'ring', 'wing'), w('f', 'fan', 'pan'), w('s', 'mouse', 'mouth'), w('sh', 'ship', 'sip'),
-      w('s', 'sea', 'tea'), w('r', 'rock', 'wok'), w('k', 'car', 'tar'), w('sh', 'shell', 'sell'), w('k', 'corn', 'torn'),
+      pick('k', 'key'), pick('r', 'ring'), pick('f', 'fan'), { sound: 's', word: 'mouse', pair: 'mouth', art: 'mouse' }, pick('sh', 'ship'),
+      pick('s', 'sea'), pick('r', 'rock'), pick('k', 'car'), pick('sh', 'shell'), pick('k', 'corn'),
     ],
   },
-  tobi: {
-    name: 'Tobi', focus: 'f at the start of words', days: 2,
-    words: [
-      w('f', 'fan', 'pan'), w('f', 'fork', 'pork'), w('f', 'fire', 'pyre'), w('f', 'foot', 'put'), w('f', 'file', 'pile'),
-      w('f', 'fox', 'pox'), w('f', 'face', 'pace'), w('f', 'fries', 'prize'), w('f', 'four', 'pour'), w('f', 'full', 'pull'),
-    ],
-  },
-  mia: {
-    name: 'Mia', focus: 's at the start of words', days: 0,
-    words: [
-      w('s', 'sun', 'ton'), w('s', 'sea', 'tea'), w('s', 'sock', 'tock'), w('s', 'sail', 'tail', 'sailboat'), w('s', 'six', 'ticks'),
-      w('s', 'sew', 'toe', 'thread'), w('s', 'sick', 'tick'), w('s', 'sad', 'tad'), w('s', 'soap', 'taupe'), w('s', 'seal', 'teal'),
-    ],
-  },
-  new: { name: 'Ben', focus: '', days: 0, words: [] },
 }

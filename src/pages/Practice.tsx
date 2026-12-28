@@ -3,8 +3,8 @@ import { Bird, Sparkle, SplitCta, vars } from '../components/ui'
 import { canSpeak, speak, trill } from '../sound'
 import { useRecorder } from '../practice/recorder'
 import { score, type Label } from '../practice/score'
-import { addedChild } from '../practice/store'
-import { sessions, tips, type Session, type Word } from '../practice/words'
+import { findSession } from '../practice/store'
+import { tips, type Session, type Word } from '../practice/words'
 
 const fills = ['orange', 'sky', 'pink', 'lilac']
 
@@ -59,7 +59,7 @@ function feedback(phase: Phase, w: Word, last: boolean): { title: string; text: 
   }
 }
 
-function Game({ session }: { session: Session }) {
+function Game({ session, code }: { session: Session; code: string }) {
   const { words } = session
   const [stage, setStage] = useState<'check' | 'play' | 'done'>('check')
   const [index, setIndex] = useState(0)
@@ -132,10 +132,11 @@ function Game({ session }: { session: Session }) {
             {stars.map((s, i) => <li key={i} className={s ? 'is-star' : 'is-tried'} style={vars({ '--i': i })}>{s && <img src="/art/star.webp" alt="" />}</li>)}
           </ul>
           <p className="lede">
-            You finished all {words.length} words.{session.days > 0 && ` You have now practised ${days} days in a row.`}
+            You finished {words.length === 1 ? 'your word' : `all ${words.length} words`}.{session.days > 0 && ` You have now practised ${days} days in a row.`}
           </p>
           <SplitCta href="/">Finish for today</SplitCta>
           <button type="button" className="btn btn--secondary" onClick={() => location.reload()}>Practise again</button>
+          {session.name && <a className="finish__week" href={`/app/parent/${code}`}>Grown-ups can see how the week went</a>}
         </div>
       </Shell>
     )
@@ -163,7 +164,7 @@ function Game({ session }: { session: Session }) {
           !on ? (session.name ? `Hello, ${session.name}. It is time to practise.` : 'Hello. It is time to practise.')
             : mic.heard ? 'Trill can hear you.' : 'Say hello to Trill.'}>
           <p className="lede" role="status">
-            {!on ? `Today you will say ${words.length} words. Trill needs the microphone to listen.`
+            {!on ? `Today you will say ${words.length} ${words.length === 1 ? 'word' : 'words'}. Trill needs the microphone to listen.`
               : mic.heard ? 'The microphone is working, so you are ready to start.' : 'The bar will move when Trill hears your voice.'}
           </p>
           {on && <div className="meter" ref={level} aria-hidden="true"><span /></div>}
@@ -197,7 +198,7 @@ function Game({ session }: { session: Session }) {
       </ul>
       <div className="play">
         <div className="play__card" key={word.word} style={vars({ '--fill': `var(--color-${fills[index % fills.length]})` })}>
-          <img className="play__art" src={`/art/${word.art}.webp`} alt="" width="256" height="256" />
+          {word.art && <img className="play__art" src={`/art/${word.art}.webp`} alt="" width="256" height="256" />}
           <p className="play__word">{word.word}</p>
           {phase === 'correct' && <img className="play__star" src="/art/star.webp" alt="" width="256" height="256" />}
         </div>
@@ -226,7 +227,7 @@ function Game({ session }: { session: Session }) {
           </div>
         </div>
       </div>
-      {words[index + 1] && <link rel="preload" as="image" href={`/art/${words[index + 1].art}.webp`} />}
+      {words[index + 1]?.art && <link rel="preload" as="image" href={`/art/${words[index + 1].art}.webp`} />}
       <dialog ref={dialog} className="dialog" aria-labelledby="stop-title">
         <h2 id="stop-title">Do you want to stop now?</h2>
         <p>You have said {all.length} of {words.length} words. You will start from the first word next time.</p>
@@ -241,8 +242,7 @@ function Game({ session }: { session: Session }) {
 
 export function Practice({ code }: { code: string }) {
   useEffect(() => { document.title = 'Practice | Trill' }, [])
-  const added = addedChild(code)
-  const session: Session | undefined = Object.hasOwn(sessions, code) ? sessions[code] : added && { ...added, days: 0, words: [] }
+  const session = findSession(code)
   if (new URLSearchParams(location.search).get('state') === 'waking') return (
     <Shell>
       <div className="notice" role="status">
@@ -268,5 +268,5 @@ export function Practice({ code }: { code: string }) {
       </Notice>
     </Shell>
   )
-  return <Game session={session} />
+  return <Game session={session} code={code} />
 }
