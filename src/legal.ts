@@ -37,6 +37,7 @@ export const privacy: LegalDoc = {
     { id: 'others', title: 'These companies receive some information.', blocks: [
       { head: ['Company', 'What it receives', 'Why'], rows: [
         ['Fly.io', 'Everything in the table above, and your IP address when you visit', 'It runs the server that Trill lives on.'],
+        ['Cloudflare', 'Everything that you send or open at trillspeech.pages.dev, and your IP address', 'It runs our second web address and passes each request to Fly.io. We do not store anything there.'],
         ['Deepgram', 'Each recording, and the text of each line that Trill reads aloud, without a name', 'It turns speech into text and gives Trill its voice.'],
         ['Box', 'Weekly reports, with a nickname, scores and the therapist’s note', 'It keeps the reports for the practice.'],
       ] },
