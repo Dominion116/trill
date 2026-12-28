@@ -7,6 +7,7 @@ import { feedback, spoken } from '../src/practice/feedback.ts'
 import { checkPairs, LIMIT, positions, soundNames, type Position, type Word } from '../src/practice/words.ts'
 import { gateway, listen, speak } from './connectors.ts'
 import type { Change, Store } from './db.ts'
+import { fileReport, readReport } from './filing.ts'
 import { limiter } from './limits.ts'
 import { clean, label } from './scoring.ts'
 
@@ -44,6 +45,7 @@ export async function buildApp({ store, data, dist, check = false }: { store: St
 
   // The demo is open to anyone, so these limits protect the Deepgram credit.
   const mayListen = limiter(120, HOUR), mayDemoListen = limiter(3000, 24 * HOUR), mayDemo = limiter(300, HOUR), mayGuess = limiter(30, HOUR / 6)
+  const mayFile = limiter(20, HOUR), mayDemoFile = limiter(60, HOUR)
   const mayMakeSpeech = limiter(300, HOUR)
 
   app.addHook('onSend', async (req, reply) => {
@@ -92,7 +94,9 @@ export async function buildApp({ store, data, dist, check = false }: { store: St
 
   app.get('/api/practice', async (req, reply) => {
     const p = signedIn(req)
-    return p ? store.practice(p, zoneOf(req)) : denied(reply)
+    if (!p) return denied(reply)
+    if (!p.demo) store.setZone(p.id, zoneOf(req))
+    return store.practice(p, zoneOf(req))
   })
   app.post<{ Body: { name: string; sound: string; position: Position } }>('/api/children',
     { schema: body({ name: text(24), sound, position }, ['name', 'sound', 'position']) }, async (req, reply) => {
@@ -112,6 +116,20 @@ export async function buildApp({ store, data, dist, check = false }: { store: St
     const p = signedIn(req)
     if (!p) return denied(reply)
     return await store.removeChild(p.id, req.params.code) ? { ok: true } : missing(reply)
+  })
+  app.post<Code>('/api/children/:code/report', async (req, reply) => {
+    const p = signedIn(req)
+    if (!p) return denied(reply)
+    if (!mayFile(p.id) || (p.demo && !mayDemoFile())) return reply.code(429).send({ error: 'Please try again later.' })
+    const filedAt = await fileReport(store, p, req.params.code, zoneOf(req))
+    return filedAt ? { filedAt } : missing(reply)
+  })
+  /** The filed copy, read back from Box. */
+  app.get<Code>('/api/children/:code/report', async (req, reply) => {
+    const p = signedIn(req)
+    if (!p) return denied(reply)
+    const pdf = await readReport(store, p, req.params.code, zoneOf(req))
+    return pdf ? reply.type('application/pdf').header('content-disposition', 'inline; filename="report.pdf"').send(pdf) : missing(reply)
   })
   app.post<{ Params: { id: string }; Body: { heard: boolean } }>('/api/tries/:id', { schema: body({ heard: { type: 'boolean' } }, ['heard']) }, async (req, reply) => {
     const p = signedIn(req)

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { AppHeader, count, Dialog, HeardToast, heardMessage, lastPractised, plural, ShareDialog, Tries, type Heard } from '../components/caseload'
 import { Arrow, SplitCta } from '../components/ui'
 import { WeekChart } from '../components/WeekChart'
-import { nextPosition, reload, removeChild, review, setNote, setTarget, setWords, usePractice, type Child as ChildData } from '../practice/store'
+import { fileReport, nextPosition, reload, removeChild, review, setNote, setTarget, setWords, usePractice, type Child as ChildData } from '../practice/store'
 import { builtIn, LIMIT, MIX, positions, soundNames } from '../practice/words'
 
 function Target({ child }: { child: ChildData }) {
@@ -104,13 +104,27 @@ function WordList({ child }: { child: ChildData }) {
 function Report({ child, practice }: { child: ChildData; practice: { name: string; demo: boolean } }) {
   const { name } = child
   const n = child.flags.length
+  const [filing, setFiling] = useState<'idle' | 'busy' | 'failed'>('idle')
+  const file = async () => {
+    setFiling('busy')
+    try { await fileReport(child.code); setFiling('idle') } catch { setFiling('failed') }
+  }
   return (
     <section className="card-block" aria-labelledby="report-title">
       <div className="block-head">
         <h2 id="report-title">This is {name}’s weekly report.</h2>
-        <button type="button" className="btn btn--secondary btn--small" onClick={() => print()}>Print or save as a PDF</button>
+        <div className="report-actions">
+          {child.canFile && <button type="button" className="btn btn--primary btn--small" onClick={file} disabled={filing === 'busy'}>{filing === 'busy' ? 'Filing the report' : child.filedAt ? 'File it in Box again' : 'File it in Box'}</button>}
+          <button type="button" className="btn btn--secondary btn--small" onClick={() => print()}>Print or save as a PDF</button>
+        </div>
       </div>
-      <p className="muted">Trill will also file this report in your practice’s Box folder once Box is connected.</p>
+      <p className="muted">{!practice.demo ? 'Trill files this report in your practice’s Box folder every Sunday, and you can file it yourself at any time.'
+        : child.canFile ? 'Filing sends this sample report to our own Box folder. In the demo, the filed copy leaves out the note.'
+        : 'In the demo, only the reports for Ada, Tobi and Mia can be filed in Box.'}</p>
+      <p className="report-status" role="status">
+        {filing === 'failed' ? 'Trill could not file this report in Box. Please try again in a moment.'
+          : child.filedAt && <>This report was last filed in Box on {new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeStyle: 'short' }).format(child.filedAt)}. <a href={`/api/children/${child.code}/report`} target="_blank" rel="noreferrer">Open the filed copy<span className="sr-only"> in a new tab</span></a></>}
+      </p>
       <article className="report">
         <header><p>{practice.name}</p><p>{practice.demo ? 'Sample report' : 'Weekly report'}</p></header>
         <h3>{name}’s week of practice</h3>
@@ -130,7 +144,7 @@ function Report({ child, practice }: { child: ChildData; practice: { name: strin
   )
 }
 
-function Remove({ child }: { child: ChildData }) {
+function Remove({ child, practice }: { child: ChildData; practice: { demo: boolean } }) {
   const [busy, setBusy] = useState(false)
   const remove = async () => {
     setBusy(true)
@@ -148,6 +162,7 @@ function Remove({ child }: { child: ChildData }) {
       <button type="button" className="btn btn--secondary" onClick={() => ref.current?.showModal()}>Remove {child.name}</button>
       <Dialog ref={ref} title={`Do you want to remove ${child.name}?`}>
         <p>Everything that Trill has saved about {child.name} will be deleted. You cannot undo this.</p>
+        {!practice.demo && child.filedAt && <p>Reports that are already in Box stay there until you delete them in Box.</p>}
         <div className="dialog__actions">
           <button type="button" className="btn btn--danger" disabled={busy} onClick={remove}>Remove {child.name}</button>
           <button type="button" className="btn btn--secondary" onClick={() => ref.current?.close()}>Keep {child.name}</button>
@@ -193,7 +208,7 @@ function Detail({ child, practice }: { child: ChildData; practice: { name: strin
             <p>The first one will appear after a practice session. Share the link to begin.</p>
           </section>
         )}
-        <Remove child={child} />
+        <Remove child={child} practice={practice} />
       </main>
       <HeardToast heard={heard} onClose={() => setHeard(null)} />
       {sharing && <ShareDialog child={child} onClose={() => setSharing(false)} />}
