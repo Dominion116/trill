@@ -1,3 +1,4 @@
+const canPlay = 'AudioContext' in window
 export const canSpeak = 'speechSynthesis' in window
 
 /** Reads a word aloud with the browser's own voice. */
@@ -11,12 +12,42 @@ export function speak(text: string) {
 }
 
 let ctx: AudioContext | undefined
+let playing: AudioBufferSourceNode | undefined
+let turn = 0
+
+/** Phones allow sound only after a tap, so this runs inside one. */
+export function wakeSound() {
+  if (!canPlay) return
+  ctx ??= new AudioContext()
+  void ctx.resume()
+}
+export function hush() {
+  turn++
+  playing?.stop()
+  playing = undefined
+  if (canSpeak) speechSynthesis.cancel()
+}
+/** Plays a spoken message from the server. If it cannot be played soon, the browser's own voice reads the text. */
+export async function say(url: string, text: string) {
+  hush()
+  const mine = turn
+  try {
+    if (!ctx) throw new Error('Sound is not ready.')
+    const res = await fetch(url, { signal: AbortSignal.timeout(4000) })
+    if (!res.ok) throw new Error(String(res.status))
+    const buffer = await ctx.decodeAudioData(await res.arrayBuffer())
+    if (mine !== turn) return
+    playing = ctx.createBufferSource()
+    playing.buffer = buffer
+    playing.connect(ctx.destination)
+    playing.start()
+  } catch { if (mine === turn) speak(text) }
+}
 
 /** Plays a short birdsong trill: a quick run of falling chirps. */
 export function trill() {
-  if (!('AudioContext' in window)) return
-  ctx ??= new AudioContext()
-  void ctx.resume()
+  wakeSound()
+  if (!ctx) return
   for (let i = 0; i < 9; i++) {
     const t = ctx.currentTime + 0.02 + i * 0.075
     const osc = ctx.createOscillator()

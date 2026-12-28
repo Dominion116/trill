@@ -1,13 +1,17 @@
 import { useEffect } from 'react'
 import { count } from '../components/caseload'
 import { Sparkle, SplitCta, vars } from '../components/ui'
-import { useChild } from '../practice/store'
-import { tips } from '../practice/words'
+import { api, zone } from '../practice/api'
+import { complete, useLoaded } from '../practice/store'
+import { tips, type ChildRecord } from '../practice/words'
 
 export function Parent({ code }: { code: string }) {
-  const child = useChild(code)
-  useEffect(() => { document.title = child ? `${child.name}’s week | Trill` : 'Weekly summary | Trill' }, [child])
-  const best = child?.week.reduce((a, b) => (b.clear > a.clear ? b : a))
+  const [loaded, again] = useLoaded(() => api<{ demo: boolean; child: ChildRecord }>(`/parent/${code}?zone=${encodeURIComponent(zone)}`))
+  const child = typeof loaded === 'object' ? complete(loaded.child) : undefined
+  const demo = typeof loaded === 'object' && loaded.demo
+  const name = child?.name
+  useEffect(() => { document.title = name ? `${name}’s week | Trill` : 'Weekly summary | Trill' }, [name])
+  const best = child?.week.reduce((a, b) => (b.said && b.clear / b.said > (a.said && a.clear / a.said) ? b : a))
   return (
     <div className="frame">
       <div className="sheet app-sheet">
@@ -15,7 +19,16 @@ export function Parent({ code }: { code: string }) {
           <a className="logo" href="/" aria-label="Trill home page">Trill</a>
           {child && <a className="btn btn--outline" href={`/app/practice/${code}`}>Start practising</a>}
         </div></header>
-        {!child ? (
+        {loaded === 'loading' ? (
+          <main className="wrap caseload"><div role="status" className="skeletons"><p>Trill is opening this summary.</p><span /><span /></div></main>
+        ) : loaded === 'error' ? (
+          <main className="wrap blank app-missing" role="alert">
+            <img src="/art/cloud.webp" alt="" width="256" height="256" />
+            <h1 className="section-title">Trill could not open this summary.</h1>
+            <p className="lede">Check your internet connection, then try again.</p>
+            <button type="button" className="btn btn--primary" onClick={again}>Try again</button>
+          </main>
+        ) : !child ? (
           <main className="wrap blank app-missing">
             <img src="/art/key.webp" alt="" width="256" height="256" />
             <h1 className="section-title">This summary link does not work.</h1>
@@ -35,7 +48,7 @@ export function Parent({ code }: { code: string }) {
               <Sparkle size={40} at={{ insetInlineEnd: '6%', insetBlockStart: '10%' }} />
               <h1 className="section-title">{child.name} practised on {count(child.days).toLowerCase()} {child.days === 1 ? 'day' : 'days'} this week.</h1>
               <p className="lede">{child.name} said {child.said} words, and {child.clear} of them were clear.
-                {child.days > 1 && best && ` The best day was ${best.day}, with ${best.clear} clear words out of ten.`}</p>
+                {child.days > 1 && best && ` The best day was ${best.day}, with ${best.clear} clear ${best.clear === 1 ? 'word' : 'words'} out of ${best.said}.`}</p>
               <ul className="parent__days">
                 {child.week.map((d) => (
                   <li key={d.day} className={d.said ? 'is-done' : ''}>
@@ -45,13 +58,15 @@ export function Parent({ code }: { code: string }) {
                   </li>
                 ))}
               </ul>
-              <p className="muted">A star means that {child.name} finished a session that day. This is sample data.</p>
+              <p className="muted">A star means that {child.name} practised that day.{demo && ' This is sample data.'}</p>
             </section>
             <div className="parent__cards">
               <section className="parent__card" style={vars({ '--fill': 'var(--color-orange)' })}>
                 <img src="/art/mouth.webp" alt="" width="256" height="256" />
-                <h2>This week’s sound is {child.sound}.</h2>
-                <p>{child.name} is practising it {child.position} of words. The tip to remember is this: {tips[child.sound].charAt(0).toLowerCase() + tips[child.sound].slice(1)}</p>
+                <h2>{tips[child.sound] ? `This week’s sound is ${child.sound}.` : 'This week has a mix of sounds.'}</h2>
+                <p>{tips[child.sound]
+                  ? `${child.name} is practising it ${child.position} of words. The tip to remember is this: ${tips[child.sound].charAt(0).toLowerCase()}${tips[child.sound].slice(1)}`
+                  : 'Trill gives a tip for each sound when a word goes wrong.'}</p>
               </section>
               <section className="parent__card" style={vars({ '--fill': 'var(--color-sky)' })}>
                 <img src="/art/house.webp" alt="" width="256" height="256" />
@@ -61,7 +76,7 @@ export function Parent({ code }: { code: string }) {
               <section className="parent__card" style={vars({ '--fill': 'var(--color-pink)' })}>
                 <img src="/art/headphone.webp" alt="" width="256" height="256" />
                 <h2>The therapist hears the hard words.</h2>
-                <p>Only tries that went wrong are kept for the therapist. They are deleted once heard, or after 30 days.</p>
+                <p>Only tries that went wrong are kept for the therapist. They are deleted once heard, or after {demo ? 'an hour in this demo' : '30 days'}.</p>
               </section>
             </div>
             <section className="try-self">

@@ -14,7 +14,8 @@
     "build": "npm run typecheck && vite build",
     "preview": "vite preview",
     "start": "node server/main.ts",
-    "test": "node --test \"server/*.test.ts\""
+    "test": "node --test \"server/*.test.ts\"",
+    "add-practice": "node server/add-practice.ts"
   },
   "dependencies": {
     "@fastify/static": "^11.0.0",

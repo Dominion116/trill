@@ -213,3 +213,5 @@
   .doc-table th, .doc-table td { display: block; width: auto !important; padding: 0; border: 0; }
   .doc-table td::before { content: attr(data-label) ': '; color: var(--color-ink-subtle); }
 }
+
+.unsaved { background: var(--color-ink); color: var(--color-canvas); border-radius: 16px; padding: 12px 20px; margin-block-start: 12px; }

@@ -1,0 +1,199 @@
+import { createHash } from 'node:crypto'
+import { appendFile, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify'
+import serveStatic from '@fastify/static'
+import { feedback, spoken } from '../src/practice/feedback.ts'
+import { checkPairs, LIMIT, positions, soundNames, type Position, type Word } from '../src/practice/words.ts'
+import { gateway, listen, speak } from './connectors.ts'
+import type { Change, Store } from './db.ts'
+import { limiter } from './limits.ts'
+import { clean, label } from './scoring.ts'
+
+const HOUR = 3_600_000
+const text = (max: number) => ({ type: 'string', minLength: 1, maxLength: max, pattern: '\\S' })
+const sound = { enum: soundNames }, position = { enum: positions }
+const word = {
+  type: 'object', additionalProperties: false, required: ['word', 'pair', 'sound'],
+  properties: { word: text(20), pair: text(20), sound: { type: 'string', maxLength: 4 }, art: { type: 'string', pattern: '^[\\w-]{1,30}$' } },
+}
+const body = (properties: object, required: string[] = []) => ({ body: { type: 'object', additionalProperties: false, properties, required } })
+
+const COOKIE = 'trill'
+const token = (req: FastifyRequest) => req.headers.cookie?.match(/(?:^|;\s*)trill=([0-9a-f]{64})/)?.[1]
+const setCookie = (reply: FastifyReply, value: string, age = 30 * 86_400) =>
+  reply.header('set-cookie', `${COOKIE}=${value}; Path=/; Max-Age=${age}; HttpOnly; Secure; SameSite=Lax`)
+const zoneOf = (req: FastifyRequest) => {
+  const zone = String((req.query as { zone?: string }).zone ?? 'UTC')
+  try { new Intl.DateTimeFormat('en', { timeZone: zone }); return zone } catch { return 'UTC' }
+}
+
+export async function buildApp({ store, data, dist, check = false }: { store: Store; data: string; dist: string; check?: boolean }) {
+  const speech = join(data, 'speech')
+  await mkdir(speech, { recursive: true })
+
+  // Only warnings are logged, and never addresses, because practice links contain a child's code.
+  const app = Fastify({ logger: { level: 'warn' }, bodyLimit: 512 * 1024 })
+
+  // This must come before the routes, or they keep Fastify's own handler, which shows the full message.
+  app.setErrorHandler((err: Error & { statusCode?: number }, _req, reply) => {
+    const status = err.statusCode ?? 502
+    if (status >= 500) app.log.error(err)
+    return reply.code(status).send({ error: status >= 500 ? 'Something went wrong.' : err.message })
+  })
+
+  // The demo is open to anyone, so these limits protect the Deepgram credit.
+  const mayListen = limiter(120, HOUR), mayDemoListen = limiter(3000, 24 * HOUR), mayDemo = limiter(300, HOUR), mayGuess = limiter(30, HOUR / 6)
+  const mayMakeSpeech = limiter(300, HOUR)
+
+  app.addHook('onSend', async (req, reply) => {
+    reply.headers({ 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'permissions-policy': 'microphone=(self)' })
+    if (req.url.startsWith('/api/') && !reply.hasHeader('cache-control')) reply.header('cache-control', 'no-store')
+  })
+  app.addContentTypeParser(/^audio\//, { parseAs: 'buffer' }, (_req, clip, done) => done(null, clip))
+  const audio = (req: FastifyRequest) => (Buffer.isBuffer(req.body) && req.body.length ? { clip: req.body, type: req.headers['content-type']! } : undefined)
+
+  app.get('/api/health', async () => ({ ok: true, deepgram: !!await gateway('deepgram'), box: !!await gateway('box') }))
+
+  // Signing in
+
+  app.post<{ Body: { passcode: string } }>('/api/login', { schema: body({ passcode: text(200) }, ['passcode']) }, async (req, reply) => {
+    if (!mayGuess()) return reply.code(429).send({ error: 'Too many tries.' })
+    const id = store.findByPasscode(req.body.passcode.trim())
+    if (!id) return reply.code(401).send({ error: 'Wrong passcode.' })
+    setCookie(reply, store.login(id))
+    return { ok: true }
+  })
+  app.post('/api/logout', async (req, reply) => {
+    const t = token(req)
+    if (t) store.logout(t)
+    setCookie(reply, '', 0)
+    return { ok: true }
+  })
+  /** Opens the visitor's own copy of the sample practice. `fresh` throws the old copy away first. */
+  app.post<{ Querystring: { fresh?: string; visit?: string } }>('/api/demo', async (req, reply) => {
+    const t = token(req), now = t ? store.whose(t) : undefined
+    // Somebody who is signed in to a real practice stays signed in when they only try a session.
+    const stay = !!now && !now.demo && req.query.visit === 'session'
+    if (now?.demo && !req.query.fresh) return { guest: store.guestOf(now.id), board: true }
+    if (!mayDemo()) return reply.code(429).send({ error: 'The demo is busy.' })
+    if (now?.demo) await store.removeDemo(now.id)
+    const id = store.addDemo()
+    if (!stay) setCookie(reply, store.login(id))
+    return { guest: store.guestOf(id), board: !stay }
+  })
+
+  // The therapist
+
+  const signedIn = (req: FastifyRequest) => { const t = token(req); return t ? store.whose(t) : undefined }
+  type Code = { Params: { code: string } }
+  const denied = (reply: FastifyReply) => reply.code(401).send({ error: 'Please sign in.' })
+  const missing = (reply: FastifyReply) => reply.code(404).send({ error: 'Not found.' })
+
+  app.get('/api/practice', async (req, reply) => {
+    const p = signedIn(req)
+    return p ? store.practice(p, zoneOf(req)) : denied(reply)
+  })
+  app.post<{ Body: { name: string; sound: string; position: Position } }>('/api/children',
+    { schema: body({ name: text(24), sound, position }, ['name', 'sound', 'position']) }, async (req, reply) => {
+      const p = signedIn(req)
+      if (!p) return denied(reply)
+      const name = req.body.name.trim()
+      if (store.childCount(p.id) >= 100 || store.nameTaken(p.id, name)) return reply.code(409).send({ error: 'This child cannot be added.' })
+      return { code: store.addChild(p.id, name, req.body.sound, req.body.position) }
+    })
+  app.patch<Code & { Body: Change }>('/api/children/:code',
+    { schema: body({ sound: { enum: [...soundNames, 'mix'] }, position, note: { type: 'string', maxLength: 600 }, words: { type: 'array', maxItems: LIMIT, items: word } }) }, async (req, reply) => {
+      const p = signedIn(req)
+      if (!p) return denied(reply)
+      return store.change(p.id, req.params.code, req.body) ? { ok: true } : missing(reply)
+    })
+  app.delete<Code>('/api/children/:code', async (req, reply) => {
+    const p = signedIn(req)
+    if (!p) return denied(reply)
+    return await store.removeChild(p.id, req.params.code) ? { ok: true } : missing(reply)
+  })
+  app.post<{ Params: { id: string }; Body: { heard: boolean } }>('/api/tries/:id', { schema: body({ heard: { type: 'boolean' } }, ['heard']) }, async (req, reply) => {
+    const p = signedIn(req)
+    if (!p) return denied(reply)
+    return store.review(p.id, req.params.id, req.body.heard) ? { ok: true } : missing(reply)
+  })
+  app.get<{ Params: { id: string } }>('/api/tries/:id/clip', async (req, reply) => {
+    const p = signedIn(req)
+    if (!p) return denied(reply)
+    const name = store.clip(p, req.params.id)
+    return name ? reply.header('cache-control', 'no-store').sendFile(name, store.clips, { cacheControl: false }) : missing(reply)
+  })
+
+  // The child and the parent, who have a link and no account
+
+  app.get<Code>('/api/session/:code', async (req, reply) => store.session(req.params.code, zoneOf(req)) ?? missing(reply))
+  app.get<Code>('/api/parent/:code', async (req, reply) => store.parent(req.params.code, zoneOf(req)) ?? missing(reply))
+
+  const card = (code: string, name?: string): { word: Word; demo: boolean } | undefined => {
+    const s = store.session(code, 'UTC')
+    const found = s?.words.find((w) => w.word === name)
+    return found && { word: found, demo: s!.demo }
+  }
+  app.post<Code & { Querystring: { word?: string; run?: string } }>('/api/session/:code/try', async (req, reply) => {
+    const { code } = req.params, { run } = req.query
+    const found = card(code, req.query.word), sent = audio(req)
+    if (!found) return missing(reply)
+    if (!sent || !run || !/^[\w-]{8,40}$/.test(run)) return reply.code(400).send({ error: 'The recording was empty.' })
+    if (!mayListen(code) || (found.demo && !mayDemoListen())) return reply.code(429).send({ error: 'Please take a break and try again later.' })
+    const { word } = found
+    const heard = await listen(sent.clip, sent.type)
+    const result = label(heard, word.word, word.pair)
+    await store.addTry(code, {
+      run, word, label: result, ...sent,
+      heard: result === 'slip' ? word.pair : result === 'other' ? clean(heard.transcript).join(' ').slice(0, 30) : null,
+    })
+    return { label: result }
+  })
+
+  /** Reads feedback aloud. Only Trill's own messages can be asked for, and each one is made once and then kept. */
+  app.get<Code & { Querystring: { word?: string; phase?: string; last?: string } }>('/api/session/:code/say', async (req, reply) => {
+    const phase = spoken.find((p) => p === req.query.phase), found = card(req.params.code, req.query.word)
+    if (!found || !phase) return missing(reply)
+    const { title, text } = feedback(phase, found.word, req.query.last === '1')
+    const line = `${title} ${text}`
+    const file = join(speech, `${createHash('sha256').update(line).digest('hex')}.mp3`)
+    let sound: Buffer | undefined = await readFile(file).catch(() => undefined)
+    if (!sound) {
+      if (!mayMakeSpeech()) return reply.code(429).send({ error: 'Please try again later.' })
+      sound = await speak(line)
+      const part = `${file}.${process.hrtime.bigint()}`
+      await writeFile(part, sound)
+      await rename(part, file)
+    }
+    return reply.header('cache-control', 'private, max-age=86400').type('audio/mpeg').send(sound)
+  })
+
+  /** The voice check, for adults only. It is off unless TRILL_CHECK is set, because each clip costs two Deepgram requests. */
+  if (check) app.post<{ Querystring: { card?: string; said?: string } }>('/api/check', async (req, reply) => {
+    const { card, said } = req.query
+    const pair = checkPairs.find((p) => p.word === card), sent = audio(req)
+    if (!pair || (said !== pair.word && said !== pair.pair)) return reply.code(400).send({ error: 'Unknown word.' })
+    if (!sent) return reply.code(400).send({ error: 'The recording was empty.' })
+    const [none, both] = await Promise.all([[], [pair.word, pair.pair]].map(async (terms) => {
+      const heard = await listen(sent.clip, sent.type, terms)
+      return { ...heard, label: label(heard, pair.word, pair.pair) }
+    }))
+    const want = said === pair.word ? 'correct' : 'slip'
+    // Only the words and scores are written down. The clip is never saved.
+    await appendFile(join(data, 'check.jsonl'), JSON.stringify({ at: new Date().toISOString(), card, said, want, type: sent.type, bytes: sent.clip.length, none, both }) + '\n')
+    return { want, none, both }
+  })
+
+  await app.register(serveStatic, {
+    root: dist,
+    setHeaders: (res, path) => {
+      if (/[\\/]assets[\\/]/.test(path)) res.header('cache-control', 'public, max-age=31536000, immutable')
+    },
+  })
+  app.setNotFoundHandler((req, reply) => {
+    const isPage = req.method === 'GET' && !req.url.startsWith('/api/') && !/\.\w+$/.test(req.url.split('?')[0])
+    return isPage ? reply.sendFile('index.html') : missing(reply)
+  })
+  return app
+}

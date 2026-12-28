@@ -1,10 +1,27 @@
 export type Word = { word: string; pair: string; sound: string; art?: string }
-export type Session = { name: string; focus: string; days: number; words: Word[] }
+export type Label = 'correct' | 'slip' | 'other' | 'unclear'
+export type Flag = { id: string; day: string; target: string; heard: string | null; clip: boolean }
+export type Day = { day: string; clear: number; said: number }
 
+/** A practice session, as the server sends it. `days` counts the days in a row before today. */
+export type Session = { code: string; name: string; focus: string; days: number; words: Word[]; guest: boolean; demo: boolean }
+
+/** One child, as the server sends it. Word lists are saved by focus, and only when they differ from the built-in ones. */
+export type ChildRecord = {
+  code: string; name: string; sound: string; position: Position; note: string; lists: Record<string, Word[]>; guest: boolean
+  /** Days since the last practice, or null if there has not been one. */
+  lastDays: number | null
+  /** The last seven days, ending today. */
+  week: Day[]; flags: Flag[]
+}
+export type PracticeRecord = { name: string; demo: boolean; children: ChildRecord[] }
+
+/** The target of the guest in the sample practice, whose list covers several sounds. */
+export const MIX = 'mix'
 export const soundNames = ['s', 'r', 'k', 'f', 'l', 'th', 'sh'] as const
 export const positions = ['at the start', 'in the middle', 'at the end'] as const
 export type Position = (typeof positions)[number]
-export const describe = (sound: string, position: string) => `${sound} ${position} of words`
+export const describe = (sound: string, position: string) => (sound === MIX ? 'a mix of sounds' : `${sound} ${position} of words`)
 
 /** What the child hears after a slip on each sound. */
 export const tips: Record<string, string> = {
@@ -34,6 +51,7 @@ const bank: Record<string, string> = {
 }
 
 export function builtIn(sound: string, position: string): Word[] {
+  if (sound === MIX) return mixed
   return (bank[`${sound} ${position}`] ?? '').split(' ').filter(Boolean).map((entry) => {
     const [word, pair, art = word] = entry.split('/')
     return { sound, word, pair, art }
@@ -42,16 +60,15 @@ export function builtIn(sound: string, position: string): Word[] {
 
 const pick = (sound: string, word: string) => builtIn(sound, 'at the start').find((w) => w.word === word)!
 
-/** Sessions that do not belong to a child on the caseload. */
-export const openSessions: Record<string, Session> = {
-  try: {
-    name: '', focus: 'a mix of sounds', days: 0,
-    words: [
-      pick('k', 'key'), pick('r', 'ring'), pick('f', 'fan'), { sound: 's', word: 'mouse', pair: 'mouth', art: 'mouse' }, pick('sh', 'ship'),
-      pick('s', 'sea'), pick('r', 'rock'), pick('k', 'car'), pick('sh', 'shell'), pick('k', 'corn'),
-    ],
-  },
-}
+const mixed: Word[] = [
+  pick('k', 'key'), pick('r', 'ring'), pick('f', 'fan'), { sound: 's', word: 'mouse', pair: 'mouth', art: 'mouse' }, pick('sh', 'ship'),
+  pick('s', 'sea'), pick('r', 'rock'), pick('k', 'car'), pick('sh', 'shell'), pick('k', 'corn'),
+]
+
+/** A session has ten words at most. */
+export const LIMIT = 10
+export const wordsFor = (c: Pick<ChildRecord, 'sound' | 'position' | 'lists'>) =>
+  (c.lists[describe(c.sound, c.position)] ?? builtIn(c.sound, c.position)).slice(0, LIMIT)
 
 /** The pairs an adult reads aloud, right and wrong, to measure how well the scoring works. */
 export const checkPairs: Word[] = [

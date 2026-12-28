@@ -1,0 +1,158 @@
+import assert from 'node:assert/strict'
+import { mkdtemp, readdir, utimes } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { after, before, mock, test } from 'node:test'
+import type { PracticeRecord } from '../src/practice/words.ts'
+import { buildApp } from './app.ts'
+import { openStore, type Store } from './db.ts'
+
+let says = 'key', status = 200, calls = 0
+const deepgram = createServer((req, res) => {
+  calls++
+  req.resume().on('end', () => {
+    res.writeHead(status, { 'content-type': 'application/json' })
+    res.end(req.url!.startsWith('/v1/speak') ? 'mp3' : JSON.stringify({ results: { channels: [{ alternatives: [{ transcript: says, confidence: 0.9 }] }] } }))
+  })
+})
+let store: Store, app: Awaited<ReturnType<typeof buildApp>>, data: string
+
+before(async () => {
+  await new Promise<void>((r) => deepgram.listen(0, r))
+  process.env.TRILL_DEEPGRAM_URL = `http://localhost:${(deepgram.address() as { port: number }).port}`
+  data = await mkdtemp(join(tmpdir(), 'trill-'))
+  store = openStore(data)
+  app = await buildApp({ store, data, dist: join(import.meta.dirname, '..', 'public') })
+})
+after(async () => { await app.close(); store.close(); deepgram.close() })
+
+const cookieOf = (r: { headers: Record<string, unknown> }) => String(r.headers['set-cookie']).split(';')[0]
+const demo = async () => { const r = await app.inject({ method: 'POST', url: '/api/demo' }); return { cookie: cookieOf(r), guest: r.json().guest as string } }
+const practice = async (cookie: string) => (await app.inject({ url: '/api/practice?zone=Africa/Lagos', headers: { cookie } })).json() as PracticeRecord
+const attempt = (code: string, word = 'key', run = 'run-12345') => app.inject({
+  method: 'POST', url: `/api/session/${code}/try?word=${word}&run=${run}`, headers: { 'content-type': 'audio/webm;codecs=opus' }, payload: Buffer.from('sound') })
+const clips = () => readdir(store.clips)
+
+test('the sample practice has the week that the board expects', async () => {
+  const { cookie } = await demo()
+  const p = await practice(cookie)
+  assert.deepEqual(p.children.map((c) => c.name), ['Ada', 'Tobi', 'Mia', 'Guest'])
+  const [ada, tobi, mia, guest] = p.children
+  assert.deepEqual(ada.week.map((d) => d.clear), [6, 0, 7, 8, 0, 8, 9])
+  assert.deepEqual(ada.week.map((d) => d.said), [10, 0, 10, 10, 0, 10, 10])
+  assert.deepEqual(ada.flags.map((f) => [f.target, f.heard, f.clip]), [['key', 'tea', false], ['car', 'tar', false], ['cap', null, false]])
+  assert.deepEqual([ada.lastDays, tobi.lastDays, mia.lastDays, guest.lastDays], [0, 1, 6, null])
+  assert.equal((await app.inject(`/api/session/${ada.code}`)).json().days, 1)
+  assert.equal((await app.inject(`/api/session/${tobi.code}`)).json().days, 2)
+})
+
+test('a slip is kept for its own therapist only, then deleted once heard', async () => {
+  const a = await demo(), b = await demo()
+  says = 'Key.'
+  assert.equal((await attempt(a.guest)).json().label, 'correct')
+  assert.equal((await clips()).length, 0)
+  says = 'T.'
+  assert.equal((await attempt(a.guest, 'key', 'run-67890')).json().label, 'slip')
+  const [flag] = (await practice(a.cookie)).children[3].flags
+  assert.deepEqual([flag.target, flag.heard, flag.clip], ['key', 'tea', true])
+  const play = (cookie?: string) => app.inject({ url: `/api/tries/${flag.id}/clip`, headers: cookie ? { cookie } : {} })
+  assert.equal((await play()).statusCode, 401)
+  assert.equal((await play(b.cookie)).statusCode, 404)
+  const mine = await play(a.cookie)
+  assert.deepEqual([mine.statusCode, mine.body, mine.headers['content-type'], mine.headers['cache-control']], [200, 'sound', 'audio/webm', 'no-store'])
+  assert.equal((await practice(b.cookie)).children[3].flags.length, 0)
+
+  const review = (heard: boolean, cookie = a.cookie) => app.inject({ method: 'POST', url: `/api/tries/${flag.id}`, headers: { cookie }, payload: { heard } })
+  assert.equal((await review(true, b.cookie)).statusCode, 404)
+  assert.equal((await review(true)).statusCode, 200)
+  assert.equal((await play(a.cookie)).statusCode, 404)
+  assert.equal((await review(false)).statusCode, 200)
+  assert.equal((await play(a.cookie)).statusCode, 200)
+  await review(true)
+  for (const f of await clips()) await utimes(join(store.clips, f), 0, 0)
+  await store.sweep()
+  assert.equal((await clips()).length, 1, 'the clip can still be brought back for a minute')
+  mock.timers.enable({ apis: ['Date'], now: Date.now() + 61_000 })
+  await store.sweep()
+  assert.equal((await clips()).length, 0)
+  assert.equal((await review(false)).statusCode, 404)
+  mock.timers.reset()
+})
+
+test('demo clips stop being served after an hour, even before a sweep, and are then deleted', async () => {
+  const { cookie, guest } = await demo()
+  says = 'T'
+  await attempt(guest)
+  const [flag] = (await practice(cookie)).children[3].flags
+  mock.timers.enable({ apis: ['Date'], now: Date.now() + 3_601_000 })
+  assert.equal((await practice(cookie)).children[3].flags.length, 0)
+  assert.equal((await app.inject({ url: `/api/tries/${flag.id}/clip`, headers: { cookie } })).statusCode, 404)
+  await store.sweep()
+  assert.equal((await clips()).length, 0)
+  mock.timers.reset()
+})
+
+test('a real practice keeps clips for 30 days and signs in with its passcode', async () => {
+  store.addPractice('Riverside', 'a long passcode')
+  const login = (passcode: string) => app.inject({ method: 'POST', url: '/api/login', payload: { passcode } })
+  assert.equal((await login('wrong')).statusCode, 401)
+  let cookie = cookieOf(await login('a long passcode'))
+  const add = (name: string) => app.inject({ method: 'POST', url: '/api/children', headers: { cookie }, payload: { name, sound: 'k', position: 'at the start' } })
+  const { code } = (await add('Bea')).json()
+  assert.equal((await add('bea')).statusCode, 409)
+  await attempt(code)
+  mock.timers.enable({ apis: ['Date'], now: Date.now() + 29 * 86_400_000 })
+  await store.sweep()
+  assert.equal((await practice(cookieOf(await login('a long passcode')))).children[0].flags.length, 1)
+  mock.timers.tick(2 * 86_400_000)
+  await store.sweep()
+  assert.equal((await clips()).length, 0)
+  mock.timers.reset()
+
+  cookie = cookieOf(await login('a long passcode'))
+  const patch = (payload: object) => app.inject({ method: 'PATCH', url: `/api/children/${code}`, headers: { cookie }, payload })
+  assert.equal((await patch({ words: [{ word: 'kid', pair: 'tid', sound: 'k' }] })).statusCode, 200)
+  assert.equal((await patch({ words: [{ word: 'kid', pair: 'tid', sound: 'k', art: '../x' }] })).statusCode, 400)
+  assert.deepEqual((await app.inject(`/api/session/${code}`)).json().words.map((w: { word: string }) => w.word), ['kid'])
+  const visit = await app.inject({ method: 'POST', url: '/api/demo?visit=session', headers: { cookie } })
+  assert.equal(visit.headers['set-cookie'], undefined, 'trying a session does not sign a therapist out')
+  await attempt(code, 'kid')
+  assert.equal((await clips()).length, 1)
+  const gone = await app.inject({ method: 'DELETE', url: `/api/children/${code}`, headers: { cookie } })
+  assert.equal(gone.statusCode, 200)
+  assert.equal((await clips()).length, 0, 'removing a child deletes the recordings at once')
+  assert.equal((await app.inject(`/api/session/${code}`)).statusCode, 404)
+})
+
+test('two tries at one word count once, and a parent never sees recordings or notes', async () => {
+  const { cookie, guest } = await demo()
+  await app.inject({ method: 'PATCH', url: `/api/children/${guest}`, headers: { cookie }, payload: { note: 'Private.' } })
+  says = 'tea'; await attempt(guest)
+  says = 'key'; await attempt(guest)
+  const { child } = (await app.inject(`/api/parent/${guest}`)).json()
+  assert.deepEqual([child.week[6].clear, child.week[6].said, child.flags, child.note], [1, 1, [], ''])
+})
+
+test('speech is made once, and only for messages that Trill knows', async () => {
+  const { guest } = await demo()
+  const say = (q: string) => app.inject(`/api/session/${guest}/say?${q}`)
+  const from = calls
+  assert.equal((await say('word=key&phase=slip&last=0')).body, 'mp3')
+  assert.equal((await say('word=key&phase=slip&last=0')).statusCode, 200)
+  assert.equal(calls, from + 1)
+  assert.equal((await say('word=anything&phase=slip')).statusCode, 404)
+  assert.equal((await say('word=key&phase=correct')).statusCode, 404)
+})
+
+test('a failure at Deepgram is retried once, saves nothing and hides the detail', async () => {
+  const { cookie, guest } = await demo()
+  status = 502
+  const from = calls, kept = (await clips()).length
+  const r = await attempt(guest)
+  status = 200
+  assert.deepEqual([r.statusCode, r.json()], [502, { error: 'Something went wrong.' }])
+  assert.equal(calls, from + 2)
+  assert.equal((await practice(cookie)).children[3].lastDays, null)
+  assert.equal((await clips()).length, kept)
+})

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { SplitCta, vars } from '../components/ui'
 import { AppHeader, count, Dialog, HeardToast, heardMessage, lastPractised, plural, quiet, ShareDialog, Tries, type Heard } from '../components/caseload'
-import { addChild, isSignedIn, resetSample, review, useCaseload, type Child, type Flag } from '../practice/store'
+import { addChild, openDemo, reload, review, usePractice, type Child, type Flag } from '../practice/store'
 import { positions, soundNames, type Position } from '../practice/words'
 import { canSpeak } from '../sound'
 
@@ -21,11 +21,11 @@ function Row({ child, onShare, onReview }: { child: Child; onShare: () => void; 
       <div className="row__main">
         <div className="row__who">
           <h3><a className="row__link" href={`/app/therapist/child/${child.code}`}>{child.name}</a></h3>
-          <p>Practises {child.focus}</p>
+          <p>{child.guest ? 'This is you, when you try a session.' : `Practises ${child.focus}`}</p>
         </div>
         <div className="row__when">
           <span className={`badge ${quiet(child) ? 'badge--warning' : 'badge--success'}`}>{lastPractised(child)}</span>
-          <p>{child.days ? `${count(child.days)} of the last seven days` : 'Send the link to begin.'}</p>
+          <p>{child.days ? `${count(child.days)} of the last seven days` : child.guest ? 'Try a session to begin.' : 'Send the link to begin.'}</p>
         </div>
         <div className="row__score">
           {child.said > 0 ? (
@@ -53,8 +53,9 @@ function AddDialog({ taken, onClose, onAdded }: { taken: string[]; onClose: () =
   const ref = useRef<HTMLDialogElement>(null)
   const name = useRef<HTMLInputElement>(null)
   const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
   useEffect(() => { ref.current?.showModal(); name.current?.focus() }, [])
-  const submit = (e: FormEvent<HTMLFormElement>) => {
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const data = new FormData(e.currentTarget)
     const value = String(data.get('name')).trim()
@@ -62,9 +63,15 @@ function AddDialog({ taken, onClose, onAdded }: { taken: string[]; onClose: () =
       : taken.includes(value.toLowerCase()) ? `You already have a child called ${value}. Choose a different nickname.` : ''
     setError(problem)
     if (problem) return name.current!.focus()
-    const code = addChild(value, String(data.get('sound')), data.get('position') as Position)
-    ref.current?.close()
-    onAdded(code)
+    setBusy(true)
+    try {
+      const code = await addChild(value, String(data.get('sound')), data.get('position') as Position)
+      ref.current?.close()
+      onAdded(code)
+    } catch {
+      setBusy(false)
+      setError('Trill could not add this child. Check your internet connection, then try again.')
+    }
   }
   return (
     <Dialog ref={ref} title="Add a child to your caseload." onClose={onClose}>
@@ -90,7 +97,7 @@ function AddDialog({ taken, onClose, onAdded }: { taken: string[]; onClose: () =
           ))}
         </fieldset>
         <div className="dialog__actions">
-          <button type="submit" className="btn btn--primary">Add this child</button>
+          <button type="submit" className="btn btn--primary" disabled={busy}>{busy ? 'Adding this child' : 'Add this child'}</button>
           <button type="button" className="btn btn--secondary" onClick={() => ref.current?.close()}>Cancel</button>
         </div>
       </form>
@@ -99,9 +106,8 @@ function AddDialog({ taken, onClose, onAdded }: { taken: string[]; onClose: () =
 }
 
 function Board() {
-  const state = new URLSearchParams(location.search).get('state')
-  const data = useCaseload()
-  const children = state === 'empty' ? [] : data.children
+  const { status, children, practice } = usePractice()
+  const [resetting, setResetting] = useState(false)
   const [filter, setFilter] = useState(filters[0])
   const [share, setShare] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
@@ -110,23 +116,31 @@ function Board() {
 
   const waiting = children.filter((c) => c.flags.length)
   const visible = children.filter(filter.test)
-  const shared = data.children.find((c) => c.code === share)
+  const shared = children.find((c) => c.code === share)
   const markHeard = (c: Child, f: Flag) => {
-    review(f.id)
+    void review(c.code, f.id)
     setUndo(heardMessage(c, f))
     list.current?.focus({ preventScroll: true })
   }
 
+  const reset = async () => {
+    setResetting(true)
+    setUndo(null)
+    try { await openDemo('fresh') } catch { /* The old copy is still there, and the page shows it again. */ }
+    await reload()
+    setResetting(false)
+  }
+
   let body: ReactNode
-  if (state === 'loading') body = (
+  if (status === 'loading' || status === 'out') body = (
     <div role="status" className="skeletons"><p>Trill is waking up and opening your caseload.</p><span /><span /><span /></div>
   )
-  else if (state === 'error') body = (
+  else if (status === 'error') body = (
     <div className="blank" role="alert">
       <img src="/art/cloud.webp" alt="" width="256" height="256" />
       <h2>Trill could not open your caseload.</h2>
       <p>Check your internet connection, then try again. Nothing has been lost.</p>
-      <button type="button" className="btn btn--primary" onClick={() => location.assign('/app/therapist')}>Try again</button>
+      <button type="button" className="btn btn--primary" onClick={reload}>Try again</button>
     </div>
   )
   else if (!children.length) body = (
@@ -163,27 +177,29 @@ function Board() {
         <main id="main" tabIndex={-1} className="wrap caseload">
           <div className="caseload__head">
             <h1 className="section-title">
-              {state === 'loading' || state === 'error' || !children.length ? 'This is your caseload.'
+              {status !== 'ready' || !children.length ? 'This is your caseload.'
                 : waiting.length ? `${count(waiting.length)} ${plural(waiting.length, 'child has', 'children have')} tries for you to hear.`
                 : 'You have heard every try.'}
             </h1>
-            <p className="caseload__note">
-              This is a sample practice. The children and scores are made up{canSpeak && ', and your browser reads the tries aloud'}.
-              {data.changed && !state && <> <button type="button" className="text-btn" onClick={() => { resetSample(); setUndo(null) }}>Reset the sample</button></>}
-            </p>
+            {practice.demo && (
+              <p className="caseload__note">
+                This is your own copy of a sample practice. The children and scores are made up{canSpeak && ', and your browser reads the sample tries aloud'}.{' '}
+                <button type="button" className="text-btn" onClick={reset} disabled={resetting}>{resetting ? 'Resetting the sample' : 'Reset the sample'}</button>
+              </p>
+            )}
           </div>
           <section aria-labelledby="list-title">
             <h2 id="list-title" className="sr-only" tabIndex={-1} ref={list}>Children</h2>
             {body}
           </section>
-          <section className="try-self" aria-labelledby="self-title">
+          {practice.demo && <section className="try-self" aria-labelledby="self-title">
             <img src="/art/mic.webp" alt="" width="256" height="256" />
             <div>
               <h2 id="self-title">You can try a session yourself.</h2>
-              <p>Say ten words into your microphone and see what a child sees.</p>
+              <p>Say ten words into your microphone and see what a child sees. The tries that go wrong will appear on this board for an hour.</p>
             </div>
             <SplitCta href="/app/practice/try">Try a session</SplitCta>
-          </section>
+          </section>}
         </main>
       </div>
       <HeardToast heard={undo} onClose={() => setUndo(null)} />
@@ -195,10 +211,8 @@ function Board() {
 }
 
 export function Therapist() {
-  const allowed = isSignedIn()
-  useEffect(() => {
-    document.title = 'Caseload | Trill'
-    if (!allowed) location.replace('/app')
-  }, [allowed])
-  return allowed ? <Board /> : null
+  const { status } = usePractice()
+  useEffect(() => { document.title = 'Caseload | Trill' }, [])
+  useEffect(() => { if (status === 'out') location.replace('/app') }, [status])
+  return <Board />
 }
