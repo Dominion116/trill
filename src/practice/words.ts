@@ -27,13 +27,13 @@ export const describe = (sound: string, position: string) => (sound === MIX ? 'a
 
 /** What the child hears after a slip on each sound. */
 export const tips: Record<string, string> = {
-  s: 'Keep your tongue behind your teeth and let the air hiss.',
-  r: 'Pull your tongue back and keep your lips still.',
-  k: 'Lift the back of your tongue.',
-  f: 'Rest your top teeth on your bottom lip and blow.',
-  l: 'Put the tip of your tongue just behind your top teeth.',
-  th: 'Put your tongue between your teeth and blow gently.',
-  sh: 'Round your lips and make a quiet, long sound.',
+  s: 'Hide your tongue behind your teeth. Hiss like a snake.',
+  r: 'Pull your tongue back. Growl like a lion.',
+  k: 'Lift the back of your tongue. Make a tiny cough.',
+  f: 'Put your top teeth on your lip. Now blow.',
+  l: 'Touch behind your top teeth with your tongue. Sing “la, la, la”.',
+  th: 'Peek your tongue out between your teeth. Now blow.',
+  sh: 'Make your lips round. Say “shhh”, like a baby is asleep.',
 }
 
 /** Built-in minimal pairs, written as "word/pair" or "word/pair/picture". */

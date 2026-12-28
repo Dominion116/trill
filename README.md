@@ -25,7 +25,7 @@ Trill was built for Fly.io Hack-mas 2026.
 ## Try it in a minute
 
 1. Open the [demo](https://trill-busgz.sprites.app) and choose **Try a full practice session**. You do not need an account.
-2. When you see the ring, say "wing". Trill notices the slip and tells you how to fix it.
+2. When you see the ring, say "wing". Trill notices the slip and gives you a tip.
 3. Finish the ten words and choose **See what a therapist sees after this session**. Your slips are there to play back.
 4. Open Ada's page and choose **File it in Box** to file her report.
 
@@ -55,6 +55,18 @@ flowchart LR
 ```
 
 ![The therapist's board lists each child, with the tries that need hearing.](./docs/board.png)
+
+## Made for children who are still learning to read
+
+Trill is for children aged 4 to 10, and many of them cannot read yet. Their screens are written and spoken for them:
+
+- **The words are easy.** Each sentence holds one idea and has eight words or fewer in the feedback and tips. A test checks this on every change.
+- **Trill reads the screens aloud.** It speaks the instructions, every new word, the tips, the praise and the final score.
+- **The tips use things that children know.** For the r sound, Trill says "Pull your tongue back. Growl like a lion."
+- **Nobody fails.** A child who earns no stars still hears "Well done! You tried so hard."
+- **Adult text is kept apart.** Notes for parents begin with "For grown-ups", and a problem screen asks the child to fetch one.
+
+Parents and therapists have their own pages, which are written for adults.
 
 ## Why it runs on a Sprite
 

@@ -95,6 +95,8 @@
 
 .muted { color: var(--color-ink-subtle); }
 .row__link { text-decoration: underline; text-decoration-color: var(--color-primary); text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.finish__adults { display: grid; justify-items: center; font-size: 0.9375rem; }
+.finish__adults p { color: var(--color-ink-subtle); }
 .finish__week { text-decoration: underline; text-underline-offset: 3px; padding-block: 10px; font-size: 0.9375rem; }
 .app-missing { flex: 1; align-content: center; }
 .icon-btn { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; flex: none; }
