@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Bird, Header, SplitCta } from '../components/ui'
-import { samplePasscode, signIn } from '../practice/store'
+import { ApiError } from '../practice/api'
+import { openDemo, signIn } from '../practice/store'
 
 export function Entry() {
   const [error, setError] = useState('')
@@ -8,18 +9,28 @@ export function Entry() {
   const input = useRef<HTMLInputElement>(null)
   useEffect(() => { document.title = 'Sign in | Trill' }, [])
 
-  const open = () => { signIn(); location.assign('/app/therapist') }
+  const [demo, setDemo] = useState<'idle' | 'opening' | 'failed'>('idle')
+  const tryDemo = async () => {
+    setDemo('opening')
+    try { await openDemo(); location.assign('/app/therapist') } catch { setDemo('failed') }
+  }
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (busy) return
     const value = input.current!.value.trim()
-    const problem = !value ? 'Enter your practice’s passcode.'
-      : value.toLowerCase() !== samplePasscode ? 'That passcode does not match a practice. Check the spelling, then try again.' : ''
-    setError(problem)
-    if (problem) return input.current!.focus()
+    const fail = (problem: string) => { setError(problem); input.current!.focus() }
+    if (!value) return fail('Enter your practice’s passcode.')
     setBusy(true)
-    await new Promise((r) => setTimeout(r, 500))
-    open()
+    try {
+      await signIn(value)
+      location.assign('/app/therapist')
+    } catch (e) {
+      setBusy(false)
+      const status = e instanceof ApiError ? e.status : 0
+      fail(status === 401 ? 'That passcode does not match a practice. Check the spelling, then try again.'
+        : status === 429 ? 'There have been too many tries. Wait ten minutes, then try again.'
+        : 'Trill could not be reached. Check your internet connection, then try again.')
+    }
   }
 
   return (
@@ -38,7 +49,7 @@ export function Entry() {
                 <input ref={input} id="passcode" type="password" autoComplete="current-password" autoCapitalize="none"
                   aria-invalid={!!error} aria-describedby="passcode-help" onChange={() => error && setError('')} />
                 <small id="passcode-help" className={error ? 'field__error' : undefined} role={error ? 'alert' : undefined}>
-                  {error || `In this preview, the passcode is “${samplePasscode}”.`}
+                  {error || 'Your practice chose it when it set up Trill.'}
                 </small>
               </div>
               <button type="submit" className="btn btn--primary" aria-busy={busy} disabled={busy}>
@@ -49,8 +60,9 @@ export function Entry() {
           <section className="entry__demo" aria-labelledby="demo-title">
             <div className="entry__bird"><Bird /></div>
             <h2 id="demo-title" className="section-title">You can look around without signing in.</h2>
-            <p>The sample practice has three made-up children and a week of made-up scores.</p>
-            <button type="button" className="btn btn--dark" onClick={open}>Try the demo</button>
+            <p>The sample practice has three made-up children and a week of made-up scores. The copy that you open is yours alone, and it is deleted a day after your last visit.</p>
+            <button type="button" className="btn btn--dark" onClick={tryDemo} disabled={demo === 'opening'}>{demo === 'opening' ? 'Opening the demo' : 'Try the demo'}</button>
+            {demo === 'failed' && <p role="alert">The demo could not be opened. Please try again in a moment.</p>}
             <div className="entry__self">
               <p>You can also be the child and say the words yourself.</p>
               <SplitCta href="/app/practice/try">Try a session</SplitCta>

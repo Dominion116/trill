@@ -127,6 +127,7 @@ Connectors are called from the server at `http://sprite.internal/v1/gateway/<pro
 - Deepgram connector request bodies are capped at 32 MB, with a 120 s timeout. One-word clips are tiny.
 - Box uploads are capped at 50 MiB.
 - The Box connector can read, create folders and upload, but **cannot delete**. Trill can replace a report but never remove one, so reports hold a nickname and scores only, and the docs must say that a report is deleted in Box itself.
+- Checkpoints copy the whole disk, including flagged recordings and scores that Trill later deletes. Delete a checkpoint once the update it protects has been confirmed, and never keep one for longer than 30 days.
 - The gateway sometimes answers 502 for a moment, so the server tries once more.
 - Box refresh tokens expire after 60 days of no use.
 
@@ -172,3 +173,6 @@ Connectors are called from the server at `http://sprite.internal/v1/gateway/<pro
 ## 10. Decisions
 1. **Look:** follows a sample UI provided by the project owner.
 2. **Picture cards:** a free icon or emoji set with an open licence, credited in the README.
+3. **Demo privacy:** each visitor gets their own copy of the sample practice, so nobody can hear another visitor or change their data. A copy is deleted a day after its last use. "Try it yourself" is the Guest child in that copy, and its flagged recordings are deleted after an hour.
+4. **Undo:** a recording marked as heard stops playing at once and is deleted a minute later, so that a mistake can be undone.
+5. **Hear the word:** read by the browser's own voice, because Deepgram's voice is unclear on some single words, such as "key". Deepgram reads the full-sentence tips.

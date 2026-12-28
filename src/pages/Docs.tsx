@@ -6,7 +6,7 @@ const stored = [
   ['Sounds and word lists', 'The therapist chooses them.', 'They stay until the therapist changes them.'],
   ['Scores', 'Trill saves whether each word was clear, but not how it sounded.', 'They stay until the therapist removes the child.'],
   ['Recordings of clear words', 'Trill needs the clip only to score the word.', 'They are deleted as soon as the word is scored.'],
-  ['Recordings of flagged tries', 'The therapist listens to them.', 'They are deleted once heard, or after 30 days. In the public demo they are deleted after an hour.'],
+  ['Recordings of flagged tries', 'The therapist listens to them.', 'They are deleted a minute after they are marked as heard, or after 30 days. In the public demo they are deleted after an hour.'],
 ]
 
 const results = [
@@ -38,8 +38,8 @@ export function Docs() {
         <main id="main" tabIndex={-1} className="wrap docs">
           <h1 className="docs__title">This guide explains how Trill works and what it keeps.</h1>
           <aside className="docs__now" aria-labelledby="now-title">
-            <h2 id="now-title">You are looking at a preview.</h2>
-            <p>The screens and the microphone work today. The scores are set in advance, the children are made up, and no recording leaves your device. This guide describes the finished version, and we will remove this note when it is ready.</p>
+            <h2 id="now-title">One part is still being built.</h2>
+            <p>The practice sessions, scores, spoken tips and recordings are real. The weekly report can be printed today, and filing it in Box is the part that we are building now. We will remove this note when it is ready.</p>
           </aside>
 
           <section id="how" aria-labelledby="how-t">
@@ -67,9 +67,9 @@ export function Docs() {
           </section>
 
           <section id="run" aria-labelledby="run-t">
-            <h2 id="run-t">You can run the preview on your own computer.</h2>
-            <p>You need Node.js 22.12 or later and a copy of the project. Run these commands in the project folder, then open the address that appears.</p>
-            <pre tabIndex={0} aria-label="Commands to run the preview"><code>{'npm install\nnpm run dev'}</code></pre>
+            <h2 id="run-t">You can run Trill yourself.</h2>
+            <p>You need a Fly.io Sprite with a Deepgram connector, Node.js 24 or later and a copy of the project. Run these commands in the project folder. Trill then answers on port 8080.</p>
+            <pre tabIndex={0} aria-label="Commands to run Trill"><code>{'npm install\nnpm run build\nnpm run add-practice\nnpm start'}</code></pre>
             <p>The microphone works only on “localhost” or on a secure address that starts with “https”.</p>
           </section>
         </main>

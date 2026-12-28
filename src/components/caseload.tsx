@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import encodeQR from 'qr'
-import { signOut, undoReview, type Child, type Flag } from '../practice/store'
+import { dismissUnsaved, signOut, undoReview, usePractice, type Child, type Flag } from '../practice/store'
 import { canSpeak, speak } from '../sound'
 
 const words = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten']
@@ -15,17 +15,34 @@ export function lastPractised(c: Child) {
 }
 export const quiet = (c: Child) => c.lastDays === null || c.lastDays > 3
 
+/** Plays a real recording, or reads a sample try aloud when there is no recording. */
+function PlayButton({ flag, label }: { flag: Flag; label: string }) {
+  const audio = useRef<HTMLAudioElement>(null)
+  const [failed, setFailed] = useState(false)
+  if (!flag.clip && !canSpeak) return null
+  const play = () => {
+    if (!flag.clip) return speak(flag.heard ?? flag.target)
+    const a = audio.current!
+    a.currentTime = 0
+    a.play().then(() => setFailed(false), () => setFailed(true))
+  }
+  return (
+    <>
+      <button type="button" className="round-btn round-btn--primary board__play" onClick={play} aria-label={label}>
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4.500 2.300v11.400c0 .6.700 1 1.200.6l8-5.700a.8.8 0 0 0 0-1.200l-8-5.700c-.5-.4-1.200 0-1.200.6Z" /></svg>
+      </button>
+      {flag.clip && <audio ref={audio} src={`/api/tries/${flag.id}/clip`} preload="none" />}
+      {failed && <span className="sr-only" role="alert">This recording could not be played.</span>}
+    </>
+  )
+}
+
 export function Tries({ child, onReview }: { child: Child; onReview: (f: Flag) => void }) {
   return (
     <ul className="tries">
       {child.flags.map((f) => (
         <li key={f.id}>
-          {canSpeak && (
-            <button type="button" className="round-btn round-btn--primary board__play" onClick={() => speak(f.heard ?? f.target)}
-              aria-label={`Play ${child.name}’s try at “${f.target}” from ${f.day}`}>
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4.500 2.300v11.400c0 .6.700 1 1.200.6l8-5.700a.8.8 0 0 0 0-1.200l-8-5.700c-.5-.4-1.200 0-1.200.6Z" /></svg>
-            </button>
-          )}
+          <PlayButton flag={f} label={`Play ${child.name}’s try at “${f.target}” from ${f.day}`} />
           <p>{child.name} tried “{f.target}”.<small>{f.day}</small></p>
           {f.heard ? <span className="badge badge--warning">Heard “{f.heard}”</span> : <span className="badge board__unclear">Unclear</span>}
           <button type="button" className="btn btn--secondary btn--small" onClick={() => onReview(f)}
@@ -98,28 +115,44 @@ export function ShareDialog({ child, onClose }: { child: Child; onClose: () => v
 }
 
 export function AppHeader() {
+  const { practice, unsaved } = usePractice()
   return (
     <header className="site-header">
       <div className="site-header__bar">
         <a className="logo" href="/" aria-label="Trill home page">Trill</a>
-        <p className="app-practice">Songbird Speech Practice</p>
-        <button type="button" className="btn btn--outline" onClick={() => { signOut(); location.assign('/app') }}>Sign out</button>
+        <p className="app-practice">{practice.name}</p>
+        <button type="button" className="btn btn--outline" onClick={() => signOut().finally(() => location.assign('/app'))}>Sign out</button>
       </div>
+      {unsaved && (
+        <p className="unsaved" role="alert">
+          Trill could not save your last change. Check your internet connection, then make it again. <button type="button" className="text-btn" onClick={dismissUnsaved}>Close this message</button>
+        </p>
+      )}
     </header>
   )
 }
 
 export type Heard = { id: string; text: string } | null
 export const heardMessage = (c: Child, f: Flag): Heard =>
-  ({ id: f.id, text: `${c.name}’s try at “${f.target}” is marked as heard, and the recording is deleted.` })
+  ({ id: f.id, text: `${c.name}’s try at “${f.target}” is marked as heard. ${f.clip ? 'Its recording will be deleted in one minute.' : ''}`.trim() })
+
+/** A little less than the minute for which the server can bring a try back. */
+const UNDO_MS = 50_000
 
 export function HeardToast({ heard, onClose }: { heard: Heard; onClose: () => void }) {
+  const close = useRef(onClose)
+  close.current = onClose
+  useEffect(() => {
+    if (!heard) return
+    const t = setTimeout(() => close.current(), UNDO_MS)
+    return () => clearTimeout(t)
+  }, [heard])
   return (
     <div className="toast-region" role="status">
       {heard && (
         <div className="toast">
           <p>{heard.text}</p>
-          <button type="button" onClick={() => { undoReview(heard.id); onClose() }}>Undo</button>
+          <button type="button" onClick={() => { void undoReview(heard.id); onClose() }}>Undo</button>
           <button type="button" onClick={onClose} aria-label="Close this message">
             <svg width="14" height="14" viewBox="0 0 14 14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M2 2l10 10M12 2 2 12" /></svg>
           </button>

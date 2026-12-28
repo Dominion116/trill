@@ -1,4 +1,5 @@
-export type Label = 'correct' | 'slip' | 'other' | 'unclear'
+import type { Label } from '../src/practice/words.ts'
+
 export type Heard = { transcript: string; confidence: number }
 
 /** Below this, Trill asks for another try instead of judging the word. The voice check sets this number. */
@@ -21,7 +22,7 @@ const soundAlikes: Record<string, string> = {
   sell: 'cell', shoe: 'shoo', sue: 'soo su', shower: 'shour', sour: 'sower', shore: 'sure', sore: 'soar saw', shell: 'shel', ship: 'shipp', sheep: 'sheap',
 }
 
-const clean = (s: string) => s.toLowerCase().replace(/[^a-z0-9' ]/g, ' ').split(/\s+/).filter(Boolean)
+export const clean = (s: string) => s.toLowerCase().replace(/[^a-z0-9' ]/g, ' ').split(/\s+/).filter(Boolean)
 const spellings = (word: string) => [word.toLowerCase(), ...(soundAlikes[word.toLowerCase()] ?? '').split(' ').filter(Boolean)]
 
 /** Compares what was heard with the word on the card and with the word its usual slip would make. */
