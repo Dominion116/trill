@@ -268,8 +268,8 @@ test('the weekly run files real practices, and never replaces another child’s 
   const first = store.addChild(id, 'Ọlá', 'k', 'at the start')
   store.addChild(id, 'Not yet', 'k', 'at the start')
   says = 'key'; await attempt(first)
-  boxAway = 1
-  assert.deepEqual(await fileEveryReport(store), { filed: 1, failed: 0 }, 'one failure at the gateway is tried again')
+  boxAway = 2
+  assert.deepEqual(await fileEveryReport(store), { filed: 1, failed: 0 }, 'failures at the gateway are tried again')
   assert.deepEqual(await fileEveryReport(store), { filed: 1, failed: 0 })
   const report = names()[2]
   assert.deepEqual([names().length, names()[1], report.startsWith('Ọlá, week ending ')], [3, 'Hill Top', true])
