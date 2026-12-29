@@ -26,6 +26,12 @@ A speech therapist can help, but only for a short time each week. The rest of th
 2. **Trill listens.** If the word was clear, the child gets a star. If "ring" came out as "wing", Trill gives a small tip, such as "Growl like a lion", and lets them try again.
 3. **The therapist hears what matters.** Only the tries that went wrong are saved for them, so they don't have to sit through every word. They also get a report each week.
 
+Here is a session on a phone:
+
+| 1. Type a nickname | 2. Say the word | 3. Get a tip if it slips | 4. See the stars |
+|:---:|:---:|:---:|:---:|
+| <img src="./docs/child-nickname.png" alt="Trill the bird asks the child for a nickname, and Pip is typed in." width="200" /> | <img src="./docs/child-star.png" alt="The child said fan clearly and got a star." width="200" /> | <img src="./docs/child-tip.png" alt="Trill heard wing for ring, gives a tip and offers one more try." width="200" /> | <img src="./docs/child-finish.png" alt="Pip finished ten words and got eight stars." width="200" /> |
+
 Trill opens in the browser, so there is nothing to install. It is a practice helper. It doesn't diagnose, and it doesn't replace a therapist.
 
 Trill was built for Fly.io Hack-mas 2026.
@@ -33,6 +39,10 @@ Trill was built for Fly.io Hack-mas 2026.
 ## Try it yourself
 
 You need a microphone and about five minutes. There is no sample data, so everything you see comes from what you really say. Please use an adult's voice.
+
+The home page asks who you are, so start there.
+
+![The home page has three choices: I'm here to practise, I'm a parent and I'm a therapist.](./docs/home.png)
 
 **With one device**
 
@@ -62,7 +72,17 @@ There is a second address, [trillspeech.pages.dev](https://trillspeech.pages.dev
 | **Can** | Say words and earn stars | See the days, the clear words and a tip | Choose words, hear the tries that went wrong and file reports |
 | **Can't** | See other children | Play recordings or read the therapist's notes | See another therapist's children |
 
+**The therapist's board** lists every child, with the tries that went wrong ready to play.
+
 ![The therapist's board lists each child, with the tries that need hearing.](./docs/board.png)
+
+**The weekly report** shows how each day went. Trill files it in Box every Sunday, and the therapist can file it at any time.
+
+![Pip's weekly report shows that eight of ten words were clear on Tuesday, and that it was filed in Box.](./docs/report.png)
+
+**The parent's page** shows the week in a few words, with ways to help at home.
+
+![The parent's page shows that Pip practised on one day, and that eight of ten words were clear.](./docs/parent.png)
 
 ## How it works
 
