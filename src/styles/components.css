@@ -194,12 +194,16 @@
 /* Policies, the cookie notice and the button that stays in reach on phones */
 .legal-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 28px; padding-block: 20px; font-size: 0.9375rem; }
 .legal-links a { padding-block: 10px; text-decoration: underline; text-underline-offset: 3px; }
-.cookie-notice, .sticky-cta { position: fixed; z-index: 50; inset-inline: 12px; inset-block-end: max(12px, env(safe-area-inset-bottom)); }
+.sticky-cta { position: fixed; z-index: 50; inset-inline: 12px; inset-block-end: max(12px, env(safe-area-inset-bottom)); }
+/* The notice sits above the page, so that it never covers a button. */
+.frame:has(> .cookie-notice) { display: flex; flex-direction: column; }
+.frame:has(> .cookie-notice) > .sheet { width: 100%; }
 .cookie-notice {
-  background: var(--color-canvas); border-radius: 24px; box-shadow: var(--shadow-md); padding: 16px 20px; max-width: 720px; margin-inline: auto;
-  display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; font-size: 0.9375rem; line-height: 1.5;
+  background: var(--color-canvas); border-radius: 24px; padding: 10px 12px 10px 20px; max-width: 1344px; width: 100%; margin: 0 auto 12px; order: -1;
+  display: flex; align-items: center; gap: 8px 16px; font-size: 0.875rem; line-height: 1.45;
 }
-.cookie-notice p { flex: 1 1 280px; }
+.cookie-notice p { flex: 1; }
+.cookie-notice .btn { flex: none; }
 .cookie-notice a { text-decoration: underline; text-underline-offset: 3px; }
 .sticky-cta { translate: 0 calc(100% + 40px); visibility: hidden; transition: translate var(--dur-slow) var(--ease-out), visibility var(--dur-slow); }
 .sticky-cta.is-shown { translate: 0 0; visibility: visible; }

@@ -3,23 +3,26 @@ export type Label = 'correct' | 'slip' | 'other' | 'unclear'
 export type Flag = { id: string; day: string; target: string; heard: string | null; clip: boolean }
 export type Day = { day: string; clear: number; said: number }
 
-/** A practice session, as the server sends it. `days` counts the days in a row before today. */
-export type Session = { code: string; name: string; focus: string; days: number; words: Word[]; guest: boolean; demo: boolean }
+/** A practice session, as the server sends it. `days` counts the days in a row before today, and `board` says whether this device can open the therapist's board for it. */
+export type Session = { code: string; name: string; focus: string; days: number; words: Word[]; temporary: boolean; board: boolean }
 
 /** One child, as the server sends it. Word lists are saved by focus, and only when they differ from the built-in ones. */
 export type ChildRecord = {
-  code: string; name: string; sound: string; position: Position; note: string; lists: Record<string, Word[]>; guest: boolean
+  code: string; name: string; sound: string; position: Position; note: string; lists: Record<string, Word[]>
   /** Days since the last practice, or null if there has not been one. */
   lastDays: number | null
   /** The last seven days, ending today. */
   week: Day[]; flags: Flag[]
-  /** When the last report was filed in Box, and whether this child's report can be filed at all. */
-  filedAt: number | null; canFile: boolean
+  /** When the last report was filed in Box. */
+  filedAt: number | null
 }
-export type PracticeRecord = { name: string; demo: boolean; children: ChildRecord[] }
+/** A temporary practice has no name or passcode yet, and it is deleted a day after its last use. */
+export type PracticeRecord = { name: string; temporary: boolean; children: ChildRecord[] }
 
-/** The target of the guest in the sample practice, whose list covers several sounds. */
+/** The target of a child who starts without a therapist. The list covers several sounds. */
 export const MIX = 'mix'
+/** The fewest characters that a practice's passcode can have. */
+export const PASSCODE = 8
 export const soundNames = ['s', 'r', 'k', 'f', 'l', 'th', 'sh'] as const
 export const positions = ['at the start', 'in the middle', 'at the end'] as const
 export type Position = (typeof positions)[number]

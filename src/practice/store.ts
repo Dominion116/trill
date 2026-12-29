@@ -14,17 +14,21 @@ export const complete = (c: ChildRecord): Child => ({
 })
 
 type State = { status: 'loading' | 'error' | 'out' | 'ready'; practice: PracticeRecord; unsaved: boolean }
-let state: State = { status: 'loading', practice: { name: '', demo: false, children: [] }, unsaved: false }
+let state: State = { status: 'loading', practice: { name: '', temporary: false, children: [] }, unsaved: false }
 const listeners = new Set<() => void>()
+/** Goes up with every change that is made here, so that an older answer from the server can be ignored. */
+let version = 0
 const set = (next: Partial<State>) => { state = { ...state, ...next }; listeners.forEach((l) => l()) }
-const setChildren = (change: (all: ChildRecord[]) => ChildRecord[]) => set({ practice: { ...state.practice, children: change(state.practice.children) } })
+const setChildren = (change: (all: ChildRecord[]) => ChildRecord[]) => { version++; set({ practice: { ...state.practice, children: change(state.practice.children) } }) }
 
 let loading: Promise<void> | undefined
 /** Several parts of a page can ask at once, and they share one request. */
 const load = () => (loading ??= fetchPractice().finally(() => { loading = undefined }))
 async function fetchPractice() {
+  const from = version
   try {
-    set({ practice: await api<PracticeRecord>(`/practice?zone=${encodeURIComponent(zone)}`), status: 'ready' })
+    const practice = await api<PracticeRecord>(`/practice?zone=${encodeURIComponent(zone)}`)
+    if (from === version || state.status !== 'ready') set({ practice, status: 'ready' })
   } catch (e) {
     if (e instanceof ApiError && e.status === 401) set({ status: 'out' })
     else if (state.status !== 'ready') set({ status: 'error' })
@@ -32,26 +36,33 @@ async function fetchPractice() {
 }
 export const reload = () => { set({ status: 'loading' }); return load() }
 
-/** The signed-in practice. It loads when a page first asks for it, and again when somebody returns to the page. */
+const CHECK_MS = 15_000, CHECKS = 40
+/** The signed-in practice. It loads when a page first asks for it, and again when somebody returns to the page. New tries also appear by themselves for ten minutes. */
 export function usePractice() {
   const s = useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l) }, () => state)
   useEffect(() => {
     void load()
     const again = () => { if (document.visibilityState === 'visible' && !waiting.size) void load() }
-    document.addEventListener('visibilitychange', again)
-    return () => document.removeEventListener('visibilitychange', again)
+    let left = CHECKS
+    // It stops after a while, because a page that is left open would keep the server awake.
+    const timer = setInterval(() => { if (left-- > 0) again() }, CHECK_MS)
+    const back = () => { left = CHECKS; again() }
+    document.addEventListener('visibilitychange', back)
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', back) }
   }, [])
   return { ...s, children: s.practice.children.map(complete) }
 }
 
 /** Runs a change on the server. If it fails, the page says so and goes back to what was saved. */
 async function save(work: Promise<unknown>) {
-  try { await work; return true } catch { set({ unsaved: true }); void load(); return false }
+  version++
+  try { await work; return true } catch { set({ unsaved: true }); version++; void load(); return false } finally { version++ }
 }
 export const dismissUnsaved = () => set({ unsaved: false })
 
 export const addChild = async (name: string, sound: string, position: Position) => {
   const { code } = await api<{ code: string }>('/children', 'POST', { name, sound, position })
+  await loading // An earlier request would not have the new child.
   await load()
   return code
 }
@@ -105,11 +116,12 @@ export const setNote = (code: string, note: string) => { update(code, { note });
 export const setWords = (c: Child, words: Word[]) => { update(c.code, { lists: { ...c.lists, [c.focus]: words } }); edit(c.code, { words }) }
 export const nextPosition = (p: Position): Position | undefined => positions[positions.indexOf(p) + 1]
 
-export const signIn = (passcode: string) => api('/login', 'POST', { passcode })
+/** Starts practice on this device with a nickname, and gives the child's code. */
+export const startPractice = async (name: string) => (await api<{ code: string }>('/start', 'POST', { name })).code
+/** Creates a practice, or keeps the temporary one that is already on this device. */
+export const createPractice = (name: string, passcode: string) => api('/practices', 'POST', { name, passcode })
+export const signIn = (name: string, passcode: string) => api('/login', 'POST', { name, passcode })
 export const signOut = () => api('/logout', 'POST')
-/** Opens the visitor's own copy of the sample practice and gives the guest's code. */
-export const openDemo = (how: 'board' | 'session' | 'fresh' = 'board') =>
-  api<{ guest: string; board: boolean }>(`/demo${how === 'fresh' ? '?fresh=1' : `?visit=${how}`}`, 'POST')
 
 /** Loads one thing for a page. A missing link gives 'missing', and any other problem gives 'error'. */
 export function useLoaded<T>(get: () => Promise<T>) {

@@ -2,8 +2,8 @@ import { appendFile, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify'
 import serveStatic from '@fastify/static'
-import { lineFor, lines, needsWord } from '../src/practice/feedback.ts'
-import { checkPairs, knownWords, LIMIT, positions, soundNames, type Position, type Word } from '../src/practice/words.ts'
+import { lineFor, lines, needsWord, NICKNAME } from '../src/practice/feedback.ts'
+import { checkPairs, knownWords, LIMIT, MIX, PASSCODE, positions, soundNames, type Position } from '../src/practice/words.ts'
 import { gateway, listen } from './connectors.ts'
 import type { Change, Store } from './db.ts'
 import { fileReport, readReport } from './filing.ts'
@@ -13,6 +13,8 @@ import { clean, label } from './scoring.ts'
 import { openSpeech } from './speech.ts'
 
 const HOUR = 3_600_000
+/** The most children that one practice can have. */
+const FULL = 100
 const text = (max: number) => ({ type: 'string', minLength: 1, maxLength: max, pattern: '\\S' })
 const sound = { enum: soundNames }, position = { enum: positions }
 const word = {
@@ -41,9 +43,11 @@ export async function buildApp({ store, data, dist, check = false }: { store: St
     return reply.code(status).send({ error: status >= 500 ? 'Something went wrong.' : err.message })
   })
 
-  // The demo is open to anyone, so these limits protect the Deepgram credit.
-  const mayListen = limiter(120, HOUR), mayDemoListen = limiter(3000, 24 * HOUR), mayDemo = limiter(300, HOUR), mayGuess = limiter(30, HOUR / 6)
-  const mayFile = limiter(20, HOUR), mayDemoFile = limiter(60, HOUR)
+  // Anyone can use Trill, so these limits protect the Deepgram credit and the Box account.
+  const mayListen = limiter(120, HOUR), mayListenAtAll = limiter(3000, 24 * HOUR)
+  const mayStart = limiter(200, HOUR), mayCreate = limiter(100, HOUR)
+  const mayGuess = limiter(10, HOUR / 6), mayGuessAtAll = limiter(300, HOUR / 6)
+  const mayFile = limiter(20, HOUR), mayFileAtAll = limiter(60, HOUR)
   const speech = await openSpeech(data, limiter(300, HOUR))
 
   app.addHook('onSend', async (req, reply) => {
@@ -55,12 +59,40 @@ export async function buildApp({ store, data, dist, check = false }: { store: St
 
   app.get('/api/health', async () => ({ ok: true, deepgram: !!await gateway('deepgram'), box: !!await gateway('box') }))
 
-  // Signing in
+  // Starting, and signing in
 
-  app.post<{ Body: { passcode: string } }>('/api/login', { schema: body({ passcode: text(200) }, ['passcode']) }, async (req, reply) => {
-    if (!mayGuess()) return reply.code(429).send({ error: 'Too many tries.' })
-    const id = store.findByPasscode(req.body.passcode.trim())
-    if (!id) return reply.code(401).send({ error: 'Wrong passcode.' })
+  const signedIn = (req: FastifyRequest) => { const t = token(req); return t ? store.whose(t) : undefined }
+
+  /** Starts practice with a nickname. The child joins the practice on this device, or a new temporary one. */
+  app.post<{ Body: { name: string } }>('/api/start', { schema: body({ name: text(24) }, ['name']) }, async (req, reply) => {
+    const name = req.body.name.trim()
+    let practice = signedIn(req)?.id
+    const known = practice && store.childNamed(practice, name)
+    if (known) return { code: known }
+    if (!mayStart()) return reply.code(429).send({ error: 'Please try again later.' })
+    if (!practice) setCookie(reply, store.login(practice = store.startPractice()))
+    if (store.childCount(practice) >= FULL) return reply.code(409).send({ error: 'This practice is full.' })
+    return { code: store.addChild(practice, name, MIX, 'at the start') }
+  })
+
+  const account = body({ name: text(60), passcode: { type: 'string', minLength: 1, maxLength: 200 } }, ['name', 'passcode'])
+  type Account = { Body: { name: string; passcode: string } }
+  /** Creates a practice. If this device already has a temporary one, that one is kept instead. */
+  app.post<Account>('/api/practices', { schema: account }, async (req, reply) => {
+    const name = req.body.name.trim(), { passcode } = req.body
+    if (passcode.length < PASSCODE) return reply.code(400).send({ error: 'The passcode is too short.' })
+    if (!mayCreate()) return reply.code(429).send({ error: 'Please try again later.' })
+    if (store.practiceNamed(name)) return reply.code(409).send({ error: 'Another practice has this name.' })
+    const now = signedIn(req)
+    if (now?.temporary) store.savePractice(now.id, name, passcode)
+    else setCookie(reply, store.login(store.addPractice(name, passcode)))
+    return { ok: true }
+  })
+  app.post<Account>('/api/login', { schema: account }, async (req, reply) => {
+    const name = req.body.name.trim()
+    if (!mayGuess(name.toLowerCase()) || !mayGuessAtAll()) return reply.code(429).send({ error: 'Too many tries.' })
+    const id = store.findPractice(name, req.body.passcode)
+    if (!id) return reply.code(401).send({ error: 'Wrong name or passcode.' })
     setCookie(reply, store.login(id))
     return { ok: true }
   })
@@ -70,22 +102,9 @@ export async function buildApp({ store, data, dist, check = false }: { store: St
     setCookie(reply, '', 0)
     return { ok: true }
   })
-  /** Opens the visitor's own copy of the sample practice. `fresh` throws the old copy away first. */
-  app.post<{ Querystring: { fresh?: string; visit?: string } }>('/api/demo', async (req, reply) => {
-    const t = token(req), now = t ? store.whose(t) : undefined
-    // Somebody who is signed in to a real practice stays signed in when they only try a session.
-    const stay = !!now && !now.demo && req.query.visit === 'session'
-    if (now?.demo && !req.query.fresh) return { guest: store.guestOf(now.id), board: true }
-    if (!mayDemo()) return reply.code(429).send({ error: 'The demo is busy.' })
-    if (now?.demo) await store.removeDemo(now.id)
-    const id = store.addDemo()
-    if (!stay) setCookie(reply, store.login(id))
-    return { guest: store.guestOf(id), board: !stay }
-  })
 
   // The therapist
 
-  const signedIn = (req: FastifyRequest) => { const t = token(req); return t ? store.whose(t) : undefined }
   type Code = { Params: { code: string } }
   const denied = (reply: FastifyReply) => reply.code(401).send({ error: 'Please sign in.' })
   const missing = (reply: FastifyReply) => reply.code(404).send({ error: 'Not found.' })
@@ -93,7 +112,7 @@ export async function buildApp({ store, data, dist, check = false }: { store: St
   app.get('/api/practice', async (req, reply) => {
     const p = signedIn(req)
     if (!p) return denied(reply)
-    if (!p.demo) store.setZone(p.id, zoneOf(req))
+    if (!p.temporary) store.setZone(p.id, zoneOf(req))
     return store.practice(p, zoneOf(req))
   })
   app.post<{ Body: { name: string; sound: string; position: Position } }>('/api/children',
@@ -101,11 +120,11 @@ export async function buildApp({ store, data, dist, check = false }: { store: St
       const p = signedIn(req)
       if (!p) return denied(reply)
       const name = req.body.name.trim()
-      if (store.childCount(p.id) >= 100 || store.nameTaken(p.id, name)) return reply.code(409).send({ error: 'This child cannot be added.' })
+      if (store.childCount(p.id) >= FULL || store.childNamed(p.id, name)) return reply.code(409).send({ error: 'This child cannot be added.' })
       return { code: store.addChild(p.id, name, req.body.sound, req.body.position) }
     })
   app.patch<Code & { Body: Change }>('/api/children/:code',
-    { schema: body({ sound: { enum: [...soundNames, 'mix'] }, position, note: { type: 'string', maxLength: 600 }, words: { type: 'array', maxItems: LIMIT, items: word } }) }, async (req, reply) => {
+    { schema: body({ sound: { enum: [...soundNames, MIX] }, position, note: { type: 'string', maxLength: 600 }, words: { type: 'array', maxItems: LIMIT, items: word } }) }, async (req, reply) => {
       const p = signedIn(req)
       if (!p) return denied(reply)
       return store.change(p.id, req.params.code, req.body) ? { ok: true } : missing(reply)
@@ -118,7 +137,9 @@ export async function buildApp({ store, data, dist, check = false }: { store: St
   app.post<Code>('/api/children/:code/report', async (req, reply) => {
     const p = signedIn(req)
     if (!p) return denied(reply)
-    if (!mayFile(p.id) || (p.demo && !mayDemoFile())) return reply.code(429).send({ error: 'Please try again later.' })
+    // The folder in Box carries the practice's name, so the practice has to be saved first.
+    if (p.temporary) return reply.code(409).send({ error: 'Save this practice first.' })
+    if (!mayFile(p.id) || !mayFileAtAll()) return reply.code(429).send({ error: 'Please try again later.' })
     const filedAt = await fileReport(store, p, req.params.code, zoneOf(req))
     return filedAt ? { filedAt } : missing(reply)
   })
@@ -143,21 +164,15 @@ export async function buildApp({ store, data, dist, check = false }: { store: St
 
   // The child and the parent, who have a link and no account
 
-  app.get<Code>('/api/session/:code', async (req, reply) => store.session(req.params.code, zoneOf(req)) ?? missing(reply))
+  app.get<Code>('/api/session/:code', async (req, reply) => store.session(req.params.code, zoneOf(req), signedIn(req)?.id) ?? missing(reply))
   app.get<Code>('/api/parent/:code', async (req, reply) => store.parent(req.params.code, zoneOf(req)) ?? missing(reply))
 
-  const card = (code: string, name?: string): { word: Word; demo: boolean } | undefined => {
-    const s = store.session(code, 'UTC')
-    const found = s?.words.find((w) => w.word === name)
-    return found && { word: found, demo: s!.demo }
-  }
   app.post<Code & { Querystring: { word?: string; run?: string } }>('/api/session/:code/try', async (req, reply) => {
     const { code } = req.params, { run } = req.query
-    const found = card(code, req.query.word), sent = audio(req)
-    if (!found) return missing(reply)
+    const word = store.session(code, 'UTC')?.words.find((w) => w.word === req.query.word), sent = audio(req)
+    if (!word) return missing(reply)
     if (!sent || !run || !/^[\w-]{8,40}$/.test(run)) return reply.code(400).send({ error: 'The recording was empty.' })
-    if (!mayListen(code) || (found.demo && !mayDemoListen())) return reply.code(429).send({ error: 'Please take a break and try again later.' })
-    const { word } = found
+    if (!mayListen(code) || !mayListenAtAll()) return reply.code(429).send({ error: 'Please take a break and try again later.' })
     const heard = await listen(sent.clip, sent.type)
     const result = label(heard, word.word, word.pair)
     await store.addTry(code, {
@@ -180,6 +195,7 @@ export async function buildApp({ store, data, dist, check = false }: { store: St
     if ((needsWord(line) && !word) || !Number.isInteger(stars) || stars < 0 || stars > words) return missing(reply)
     return sendSpeech(reply, lineFor(line, { word, last: query.last === '1', words, stars }))
   })
+  app.get('/api/name', (_req, reply) => sendSpeech(reply, NICKNAME))
   app.get<{ Params: { word: string } }>('/api/word/:word', async (req, reply) =>
     knownWords.has(req.params.word) ? sendSpeech(reply, `${req.params.word}.`) : missing(reply))
 
@@ -210,6 +226,9 @@ export async function buildApp({ store, data, dist, check = false }: { store: St
     return reply.code(status).type('text/html; charset=utf-8').header('cache-control', 'no-cache').send(html)
   }
   app.get('/', page)
+  // The addresses that Trill used before it had one door for each person.
+  app.get('/app', (_req, reply) => reply.redirect('/', 301))
+  app.get('/app/practice/try', (_req, reply) => reply.redirect('/app/start', 301))
   app.get('/index.html', (_req, reply) => reply.redirect('/', 301))
   app.get('/robots.txt', (req, reply) => reply.type('text/plain; charset=utf-8').send(robots(originOf(req))))
   app.get('/sitemap.xml', (req, reply) => reply.type('application/xml; charset=utf-8').send(sitemap(originOf(req))))

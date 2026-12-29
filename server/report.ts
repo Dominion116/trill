@@ -7,10 +7,10 @@ const ink = '#333333', quiet = '#666666', purple = '#846b9c', line = '#dddddd'
 const words = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven']
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many)
 
-export type ReportInput = { practice: string; sample: boolean; child: ChildRecord; ending: string }
+export type ReportInput = { practice: string; child: ChildRecord; ending: string }
 
 /** Draws one child's week on a single A4 page. It holds scores and the therapist's note, and never recordings. */
-export function drawReport({ practice, sample, child, ending }: ReportInput): Promise<Buffer<ArrayBuffer>> {
+export function drawReport({ practice, child, ending }: ReportInput): Promise<Buffer<ArrayBuffer>> {
   const { name, week, note } = child
   const days = week.filter((d) => d.said).length
   const said = week.reduce((n, d) => n + d.said, 0), clear = week.reduce((n, d) => n + d.clear, 0)
@@ -26,7 +26,7 @@ export function drawReport({ practice, sample, child, ending }: ReportInput): Pr
     doc.moveDown(gap)
   }
 
-  text(`${practice}${sample ? ' (sample report)' : ''}`, 10, quiet, 0.2)
+  text(practice, 10, quiet, 0.2)
   text(`Week ending ${ending}`, 10, quiet, 1.6)
   text(`${name}’s week of practice`, 28, ink, 0.5)
   text(`${name} practised on ${words[days]} of the last seven days. Of the ${said} words that ${name} said, ${clear} ${plural(clear, 'was', 'were')} clear.`, 12, ink, 1.6)

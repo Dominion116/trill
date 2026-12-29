@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { AppHeader, count, Dialog, HeardToast, heardMessage, lastPractised, plural, ShareDialog, Tries, type Heard } from '../components/caseload'
+import { SaveDialog } from '../components/account'
 import { Arrow, SplitCta } from '../components/ui'
 import { WeekChart } from '../components/WeekChart'
 import { fileReport, nextPosition, reload, removeChild, review, setNote, setTarget, setWords, usePractice, type Child as ChildData } from '../practice/store'
@@ -101,10 +102,11 @@ function WordList({ child }: { child: ChildData }) {
   )
 }
 
-function Report({ child, practice }: { child: ChildData; practice: { name: string; demo: boolean } }) {
+function Report({ child, practice }: { child: ChildData; practice: { name: string; temporary: boolean } }) {
   const { name } = child
   const n = child.flags.length
   const [filing, setFiling] = useState<'idle' | 'busy' | 'failed'>('idle')
+  const [saving, setSaving] = useState(false)
   const file = async () => {
     setFiling('busy')
     try { await fileReport(child.code); setFiling('idle') } catch { setFiling('failed') }
@@ -114,19 +116,18 @@ function Report({ child, practice }: { child: ChildData; practice: { name: strin
       <div className="block-head">
         <h2 id="report-title">This is {name}’s weekly report.</h2>
         <div className="report-actions">
-          {child.canFile && <button type="button" className="btn btn--primary btn--small" onClick={file} disabled={filing === 'busy'}>{filing === 'busy' ? 'Filing the report' : child.filedAt ? 'File it in Box again' : 'File it in Box'}</button>}
+          <button type="button" className="btn btn--primary btn--small" onClick={() => (practice.temporary ? setSaving(true) : void file())} disabled={filing === 'busy'}>{filing === 'busy' ? 'Filing the report' : child.filedAt ? 'File it in Box again' : 'File it in Box'}</button>
           <button type="button" className="btn btn--secondary btn--small" onClick={() => print()}>Print or save as a PDF</button>
         </div>
       </div>
-      <p className="muted">{!practice.demo ? 'Trill files this report in your practice’s Box folder every Sunday, and you can file it yourself at any time.'
-        : child.canFile ? 'Filing sends this sample report to our own Box folder. In the demo, the filed copy leaves out the note.'
-        : 'In the demo, only the reports for Ada, Tobi and Mia can be filed in Box.'}</p>
+      <p className="muted">{practice.temporary ? 'Trill keeps reports in a Box folder that has your practice’s name, so it will ask you to save the practice first.'
+        : 'Trill files this report in Box every Sunday, and you can file it yourself at any time. The report shows the child’s nickname.'}</p>
       <p className="report-status" role="status">
         {filing === 'failed' ? 'Trill could not file this report in Box. Please try again in a moment.'
           : child.filedAt && <>This report was last filed in Box on {new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeStyle: 'short' }).format(child.filedAt)}. <a href={`/api/children/${child.code}/report`} target="_blank" rel="noreferrer">Open the filed copy<span className="sr-only"> in a new tab</span></a></>}
       </p>
       <article className="report">
-        <header><p>{practice.name}</p><p>{practice.demo ? 'Sample report' : 'Weekly report'}</p></header>
+        <header><p>{practice.name}</p><p>Weekly report</p></header>
         <h3>{name}’s week of practice</h3>
         <p>{name} practised on {count(child.days).toLowerCase()} of the last seven days. Of the {child.said} words that {name} said, {child.clear} were clear.</p>
         <WeekChart week={child.week} name={name} />
@@ -140,11 +141,12 @@ function Report({ child, practice }: { child: ChildData; practice: { name: strin
         </div>
         <footer>Trill supports practice at home. It does not diagnose, and it does not replace a therapist.</footer>
       </article>
+      {saving && <SaveDialog why="Give it a name and a passcode, and Trill will file this report in Box." onClose={() => setSaving(false)} onSaved={file} />}
     </section>
   )
 }
 
-function Remove({ child, practice }: { child: ChildData; practice: { demo: boolean } }) {
+function Remove({ child }: { child: ChildData }) {
   const [busy, setBusy] = useState(false)
   const remove = async () => {
     setBusy(true)
@@ -157,12 +159,12 @@ function Remove({ child, practice }: { child: ChildData; practice: { demo: boole
     <section className="card-block remove" aria-labelledby="remove-title">
       <div>
         <h2 id="remove-title">You can remove {child.name} from Trill.</h2>
-        <p className="muted">This deletes the scores, recordings, word lists and note. The shared links will stop working.</p>
+        <p className="muted">This deletes the scores, recordings, word lists and note. The links will stop working.</p>
       </div>
       <button type="button" className="btn btn--secondary" onClick={() => ref.current?.showModal()}>Remove {child.name}</button>
       <Dialog ref={ref} title={`Do you want to remove ${child.name}?`}>
         <p>Everything that Trill has saved about {child.name} will be deleted. You cannot undo this.</p>
-        {!practice.demo && child.filedAt && <p>Reports that are already in Box stay there until you delete them in Box.</p>}
+        {child.filedAt && <p>Reports that are already in Box stay there until you delete them in Box.</p>}
         <div className="dialog__actions">
           <button type="button" className="btn btn--danger" disabled={busy} onClick={remove}>Remove {child.name}</button>
           <button type="button" className="btn btn--secondary" onClick={() => ref.current?.close()}>Keep {child.name}</button>
@@ -172,7 +174,7 @@ function Remove({ child, practice }: { child: ChildData; practice: { demo: boole
   )
 }
 
-function Detail({ child, practice }: { child: ChildData; practice: { name: string; demo: boolean } }) {
+function Detail({ child, practice }: { child: ChildData; practice: { name: string; temporary: boolean } }) {
   const [sharing, setSharing] = useState(false)
   const [heard, setHeard] = useState<Heard>(null)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -185,9 +187,9 @@ function Detail({ child, practice }: { child: ChildData; practice: { name: strin
         <div className="child__head">
           <div>
             <h1 className="section-title">{child.name}</h1>
-            <p className="muted">{lastPractised(child)}.{practice.demo && (child.guest ? ' This is you, when you try a session.' : ' This is sample data.')}</p>
+            <p className="muted">{lastPractised(child)}.</p>
           </div>
-          <button type="button" className="btn btn--primary" onClick={() => setSharing(true)}>Share a link</button>
+          <button type="button" className="btn btn--primary" onClick={() => setSharing(true)}>Send a link</button>
         </div>
         {child.said > 0 && (
           <section className="card-block" aria-labelledby="tries-title">
@@ -205,10 +207,10 @@ function Detail({ child, practice }: { child: ChildData; practice: { name: strin
           <section className="blank card-block">
             <img src="/art/chart.webp" alt="" width="256" height="256" />
             <h2>There is no report for {child.name} yet.</h2>
-            <p>The first one will appear after a practice session. Share the link to begin.</p>
+            <p>The first one will appear after a practice session. Send the link to begin.</p>
           </section>
         )}
-        <Remove child={child} practice={practice} />
+        <Remove child={child} />
       </main>
       <HeardToast heard={heard} onClose={() => setHeard(null)} />
       {sharing && <ShareDialog child={child} onClose={() => setSharing(false)} />}
@@ -219,7 +221,7 @@ function Detail({ child, practice }: { child: ChildData; practice: { name: strin
 export function Child({ code }: { code: string }) {
   const { status, practice, children } = usePractice()
   const child = children.find((c) => c.code === code)
-  useEffect(() => { if (status === 'out') location.replace('/app') }, [status])
+  useEffect(() => { if (status === 'out') location.replace('/app/sign-in') }, [status])
   return (
     <div className="frame">
       <a className="skip-link" href="#main">Skip to the main content</a>

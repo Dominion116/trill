@@ -2,7 +2,7 @@
 export type Block = string | string[] | { head: string[]; rows: string[][] }
 export type LegalDoc = { title: string; intro: string; sections: { id: string; title: string; blocks: Block[] }[] }
 
-export const updated = '28 December 2026'
+export const updated = '29 December 2026'
 export const issues = 'https://github.com/Dominion116/trill/issues'
 
 const contact = `You can [open an issue on GitHub](${issues}) to ask a question. Issues are public, so please do not include a child’s name, a practice link or any health information.`
@@ -12,25 +12,27 @@ export const privacy: LegalDoc = {
   intro: 'Trill listens to children practise speech, so it is built to keep as little as possible. This policy says what it keeps, why, and for how long.',
   sections: [
     { id: 'short', title: 'These are the main points.', blocks: [[
-      'A therapist enters a first name or a nickname. Trill asks for nothing else about a child.',
+      'Trill asks for a nickname, and for nothing else about a child.',
       'A recording of a clear word is never saved.',
       'A recording that goes wrong is kept only until the therapist has heard it, and for 30 days at most.',
+      'If nobody saves the practice, everything is deleted a day after it was last used.',
       'We do not sell personal information, show advertising or use analytics.',
       'We have opted out of letting Deepgram use recordings to train its models.',
     ]] },
     { id: 'who', title: 'Two parties look after the information.', blocks: [
-      'Trill was made by Oyewale Dominion, who runs this website and its demo.',
-      'A speech therapy practice decides which children use Trill. The practice is responsible for asking a parent or guardian for permission first, and for answering questions about a child’s information.',
+      'Trill was made by Oyewale Dominion, who runs this website.',
+      'If a child starts without a therapist, the parent or guardian decides whether they use Trill.',
+      'If a therapist creates a practice, the therapist decides which children use it. The therapist is responsible for asking a parent or guardian for permission first, and for answering questions about a child’s information.',
     ] },
     { id: 'what', title: 'This is everything that Trill keeps.', blocks: [
       { head: ['What', 'Why', 'How long'], rows: [
-        ['A first name or nickname', 'The therapist needs to tell children apart.', 'Until the therapist removes the child.'],
+        ['A nickname', 'Parents and therapists need to tell children apart.', 'Until the therapist removes the child.'],
         ['Sounds, word lists and notes', 'The therapist uses them to plan practice.', 'Until the therapist changes them or removes the child.'],
         ['Scores, and the word that was heard', 'They show how practice is going.', 'Until the therapist removes the child.'],
         ['Recordings of words that went wrong', 'The therapist listens to them.', 'One minute after they are marked as heard, or 30 days.'],
-        ['The practice’s name, time zone and a scrambled passcode', 'The practice needs to sign in and get its reports on the right day.', 'Until the practice asks us to delete them.'],
+        ['The practice’s name, time zone and a scrambled passcode', 'The therapist needs to sign in and get reports on the right day.', 'Until the therapist asks us to delete them.'],
       ] },
-      'In the demo, recordings are deleted after an hour. Your whole copy of the sample practice is deleted a day after your last visit.',
+      'A child can start without a therapist. Trill then makes a practice for that device, and deletes all of it a day after it was last used. Anyone who uses that device can open the practice, and can keep it by giving it a name and a passcode. The times in the table then apply.',
       'Backups of the server are made before some updates, and they can hold information that was deleted afterwards. We delete each backup once the update is known to work, and we never keep one for more than 30 days.',
       'An adult who uses the voice check page adds words and scores to a test file. Those recordings are not saved.',
     ] },
@@ -39,23 +41,23 @@ export const privacy: LegalDoc = {
         ['Fly.io', 'Everything in the table above, and your IP address when you visit', 'It runs the server that Trill lives on.'],
         ['Cloudflare', 'Everything that you send or open at trillspeech.pages.dev, and your IP address', 'It runs our second web address and passes each request to Fly.io. We do not store anything there.'],
         ['Deepgram', 'Each recording, and the text of each line that Trill reads aloud, without a name', 'It turns speech into text and gives Trill its voice.'],
-        ['Box', 'Weekly reports, with a nickname, scores and the therapist’s note', 'It keeps the reports for the practice.'],
+        ['Box', 'Weekly reports, with a nickname, scores and the therapist’s note', 'It keeps the reports. The Box account belongs to the person who runs this website.'],
       ] },
       'Deepgram keeps opted-out recordings [only for as long as it needs to process them](https://developers.deepgram.com/docs/the-deepgram-model-improvement-partnership-program).',
       'These companies may handle information in other countries, including the United States.',
       'If Trill’s voice cannot be played, your browser reads the line with its own voice. Some browsers send that text to the company that makes them. The text never includes a name or a recording.',
     ] },
     { id: 'cookies', title: 'Trill uses one cookie.', blocks: [
-      'The cookie is called “trill”. It keeps a therapist signed in, or keeps your copy of the demo open, for up to 30 days. Trill cannot do either without it, so there is nothing to accept or refuse. It is set only when you sign in, open the demo or try a session.',
-      'Your browser also remembers that you have closed the cookie notice. That note stays on your device.',
-      'Children and parents who open a practice link do not get a cookie.',
+      'The cookie is called “trill”. It keeps a practice open on this device for up to 30 days. Trill cannot do that without it, so there is nothing to accept or refuse. It is set only when a child types a nickname, or when a therapist creates a practice or signs in.',
+      'Your browser also remembers two things for Trill. One is that you have closed the cookie notice. The other is the link of the last child who practised on this device, so that a parent can open that child’s week. Both stay in your browser until you clear them, so please clear the browser’s data after using a shared computer.',
+      'Opening a link from a therapist does not set a cookie.',
     ] },
     { id: 'links', title: 'Practice links work like keys.', blocks: [
       'Anyone who has a practice link can open that child’s session, and anyone who has a summary link can see that child’s scores. Neither link plays recordings. Please share them only with people who look after the child. If a link reaches the wrong person, the therapist can remove the child and add them again to make new links.',
     ] },
     { id: 'choices', title: 'You can ask to see or delete information.', blocks: [
-      'If you are a parent or guardian, ask your child’s therapist. They can show you what Trill holds, and they can delete all of it at once by removing the child.',
-      'Reports that are already in Box stay there until the practice deletes them, because Trill has no way to delete files in Box.',
+      'If you are a parent or guardian, ask your child’s therapist. They can show you what Trill holds, and they can delete all of it at once by removing the child. If there is no therapist, choose “I’m a therapist” on the device that your child used, open the child’s page and remove the child there.',
+      'Reports that are already in Box stay there until we delete them by hand, because Trill has no way to delete files in Box.',
       'Depending on where you live, the law may give you more rights, such as the right to complain to a data protection authority.',
       contact,
     ] },
@@ -76,17 +78,15 @@ export const terms: LegalDoc = {
     { id: 'status', title: 'Trill is an early version.', blocks: [
       'Trill was made for a hackathon. It may change, stop for a while or close, and saved information could be lost. Please keep your own copy of anything important.',
     ] },
-    { id: 'practices', title: 'Practices have some responsibilities.', blocks: [[
+    { id: 'practices', title: 'Therapists have some responsibilities.', blocks: [[
       'Get permission from a parent or guardian before a child uses Trill.',
-      'Use a first name or a nickname, and leave out surnames, dates of birth and medical details, including in notes.',
+      'Use a nickname, and leave out full names, dates of birth and medical details, including in notes.',
       'Keep the passcode private, and share each link only with the people who look after that child.',
       'Follow the privacy and health record laws that apply where you work.',
     ]] },
     { id: 'families', title: 'A grown-up should be nearby.', blocks: [
-      'A parent, guardian or other responsible adult should open the practice link and stay close while a child uses Trill.',
-    ] },
-    { id: 'demo', title: 'The demo is for trying Trill out.', blocks: [
-      'The children in the demo are made up. Please use an adult’s voice, and do not enter real information about a child.',
+      'A parent, guardian or other responsible adult should start each session, agree to these terms for the child and stay close while the child uses Trill.',
+      'Please type a nickname, and never a child’s full name.',
     ] },
     { id: 'use', title: 'Please use Trill fairly.', blocks: [[
       'Do not try to open information that belongs to somebody else.',

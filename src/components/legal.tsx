@@ -14,7 +14,7 @@ const SEEN = 'trill-cookie-notice'
 const seen = () => { try { return localStorage.getItem(SEEN) === 'yes' } catch { return false } }
 
 /**
- * The bar at the bottom of public pages. It holds the cookie notice first, and then on phones a button that stays in reach.
+ * The cookie notice, which CSS moves to the top of the page, and then on phones a button that stays in reach at the bottom.
  * The button hides while an element marked `data-cta` shows the same action.
  */
 export function BottomBar({ cta }: { cta?: { href: string; label: string } }) {
@@ -36,7 +36,7 @@ export function BottomBar({ cta }: { cta?: { href: string; label: string } }) {
   }
   if (notice) return (
     <section className="cookie-notice" aria-label="Cookie notice">
-      <p>Trill uses one cookie, which keeps you signed in or keeps your demo open. We do not use cookies for advertising or tracking. <a href="/privacy#cookies">Read more about cookies</a></p>
+      <p>Trill uses one cookie, which keeps your practice open. It is not for advertising or tracking. <a href="/privacy#cookies">Read more</a></p>
       <button type="button" className="btn btn--primary btn--small" onClick={close}>I understand</button>
     </section>
   )

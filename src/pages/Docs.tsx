@@ -1,13 +1,21 @@
 import { BottomBar, LegalLinks } from '../components/legal'
 import { Header } from '../components/ui'
+import { mainNav } from '../content'
 
 const stored = [
-  ['A first name or nickname', 'The therapist types it when adding a child.', 'It stays until the therapist removes the child.'],
+  ['A nickname', 'A child types it to start practising, or the therapist types it when adding a child.', 'It stays until the therapist removes the child.'],
   ['Sounds and word lists', 'The therapist chooses them.', 'They stay until the therapist changes them.'],
   ['Scores', 'Trill saves whether each word was clear, but not how it sounded.', 'They stay until the therapist removes the child.'],
   ['Recordings of clear words', 'Trill needs the clip only to score the word.', 'They are deleted as soon as the word is scored.'],
-  ['Recordings of flagged tries', 'The therapist listens to them.', 'They are deleted a minute after they are marked as heard, or after 30 days. In the public demo they are deleted after an hour.'],
-  ['Weekly reports in Box', 'The practice keeps them with its own records.', 'Trill cannot delete files in Box, so they stay until the practice deletes them there.'],
+  ['Recordings of flagged tries', 'The therapist listens to them.', 'They are deleted a minute after they are marked as heard, or after 30 days.'],
+  ['Practices that nobody has saved', 'A child can start without a therapist, so Trill makes a practice on that device.', 'Everything in it is deleted a day after it was last used, unless somebody gives it a name and a passcode.'],
+  ['Weekly reports in Box', 'They show the nickname, the scores and the therapist’s note.', 'Trill cannot delete files in Box, so they stay until the owner of the Box account deletes them.'],
+]
+
+const ways = [
+  ['I’m here to practise', 'Type a nickname. A child who has a link from a therapist opens it instead.', 'Say up to ten words, get one more try at any word that goes wrong, and earn stars.'],
+  ['I’m a parent', 'Open the parent’s link, or use the device that your child practised on.', 'See the days practised, the clear words and a tip for the week’s sound.'],
+  ['I’m a therapist', 'Create a practice with a name and a passcode, or sign in.', 'Add children, choose their words, hear the tries that went wrong and file weekly reports.'],
 ]
 
 const results = [
@@ -34,18 +42,14 @@ export function Docs() {
       <a className="skip-link" href="#main">Skip to the main content</a>
       <div className="sheet">
         <Header start={[{ href: '#how', label: 'How it works' }, { href: '#scoring', label: 'Scoring' }, { href: '#stored', label: 'What is stored' }]}
-          end={[{ href: '#run', label: 'Run it yourself' }]} cta={{ href: '/app', label: 'Open the demo' }} />
+          end={[{ href: '#run', label: 'Run it yourself' }]} cta={mainNav.cta} />
         <main id="main" tabIndex={-1} className="wrap docs">
           <h1 className="docs__title">This guide explains how Trill works and what it keeps.</h1>
 
           <section id="how" aria-labelledby="how-t">
-            <h2 id="how-t">A week with Trill has four steps.</h2>
-            <ol className="docs__steps">
-              <li><p>The therapist adds a child, chooses a sound and checks the word list.</p></li>
-              <li><p>The parent opens the practice link on a phone, tablet or laptop. Nobody needs an account.</p></li>
-              <li><p>The child says up to ten words and gets one more try at any word that goes wrong.</p></li>
-              <li><p>The therapist hears the flagged tries, reads the weekly report and chooses the next step.</p></li>
-            </ol>
+            <h2 id="how-t">There are three ways in, one for each person.</h2>
+            <Rows head={['Button', 'How to start', 'What you can do']} rows={ways} />
+            <p>If the therapist and the family use different devices, the therapist sends two links for each child: the child’s practice link and the parent’s link. If everybody uses one device, no links are needed. What the child says there is already on the therapist’s board.</p>
           </section>
 
           <section id="scoring" aria-labelledby="scoring-t">
@@ -58,14 +62,14 @@ export function Docs() {
           <section id="stored" aria-labelledby="stored-t">
             <h2 id="stored-t">Trill stores very little, and you can see all of it here.</h2>
             <Rows head={['What', 'Why', 'How long']} rows={stored} />
-            <p>Everything is kept on one server that belongs to the practice. Two outside services are used. Deepgram turns each clip into text and gives Trill its voice, and it may not keep the clips or train on them. Box holds the weekly reports, which have a nickname, scores and the therapist’s note, but no recordings.</p>
-            <p>Our own demonstrations never use a child’s voice. An adult imitates the errors instead.</p>
+            <p>Everything is kept on one server. Two outside services are used. Deepgram turns each clip into text and gives Trill its voice, and it may not keep the clips or train on them. Box holds the weekly reports, which never include recordings.</p>
+            <p>Our own videos and tests never use a child’s voice. An adult or a computer imitates the errors instead.</p>
           </section>
 
           <section id="run" aria-labelledby="run-t">
             <h2 id="run-t">You can run Trill yourself.</h2>
             <p>You need a Fly.io Sprite with connectors for Deepgram and Box, Node.js 24 or later and a copy of the project. Run these commands in the project folder. Trill then answers on port 8080.</p>
-            <pre tabIndex={0} aria-label="Commands to run Trill"><code>{'npm install\nnpm run build\nnpm run add-practice\nnpm start'}</code></pre>
+            <pre tabIndex={0} aria-label="Commands to run Trill"><code>{'npm install\nnpm run build\nnpm start'}</code></pre>
             <p>The microphone works only on “localhost” or on a secure address that starts with “https”.</p>
           </section>
         </main>

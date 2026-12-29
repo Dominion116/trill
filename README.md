@@ -10,7 +10,7 @@
 ![Node version](https://img.shields.io/badge/Node.js->=24-3c873a?style=flat-square)
 ![TypeScript](https://img.shields.io/badge/TypeScript-blue?style=flat-square&logo=typescript&logoColor=white)
 
-[Try the demo](https://trill-busgz.sprites.app) • [Test it](#test-it-yourself) • [How it works](#how-it-works) • [Why a Sprite](#why-it-runs-on-a-sprite) • [Privacy](#privacy) • [Get started](#get-started)
+[Open Trill](https://trill-busgz.sprites.app) • [Test it](#test-it-yourself) • [How it works](#how-it-works) • [Why a Sprite](#why-it-runs-on-a-sprite) • [Privacy](#privacy) • [Get started](#get-started)
 
 ![A practice card shows a ring. Trill heard "wing", gives a tip and offers another try.](./docs/practice.png)
 
@@ -24,29 +24,32 @@ Trill was built for Fly.io Hack-mas 2026.
 
 ## Test it yourself
 
-You need a microphone and about five minutes. The demo needs no account, and it uses the real listening and scoring. Only the children in it are made up.
+You need a microphone and about five minutes. Nothing is made up. The home page asks who you are, and everything you see comes from what somebody really said. Please use an adult's voice.
 
-**As a child**
+**On one device**
 
-1. Open the [demo](https://trill-busgz.sprites.app), choose **Try a word**, then **Try a full practice session**.
+1. Open [Trill](https://trill-busgz.sprites.app) and choose **I'm here to practise**. Type a nickname and choose **Next**.
 2. Choose **Let's go**, allow the microphone, say hello and choose **Start**.
 3. Say each word on its card. When you see the ring, say "wing". Trill notices the slip and gives you a tip.
-4. Finish the ten words to see your stars.
+4. Finish the ten words to see your stars, then choose **I'm a therapist**. Your nickname is on the board, and you can play back your own slips.
+5. Choose **Save this practice** to keep it with a name and a passcode. Then open your nickname and choose **File it in Box** to file the report.
+6. Go to the home page and choose **I'm a parent** to see the same week without the recordings.
 
-**As a therapist**
+**On two devices**
 
-5. Choose **See what a therapist sees after this session**. Find **Guest** on the board and play back your slips.
-6. Open Ada's page and choose **File it in Box** to file her report.
-7. Go back to the board, choose **Add a child**, pick a sound and open the practice link that you get. That child's tries now show on your board.
+1. On a laptop, choose **I'm a therapist** and create a practice. The board starts empty.
+2. Choose **Add your first child**, type a nickname and pick a sound.
+3. Open the **Child's practice link** on a phone. You can scan its code. Say a few words, and the tries appear on the laptop within 15 seconds.
+4. Open the **Parent's link** to see what a parent sees.
 
-**As a parent**
-
-8. On the board, choose **Share link** beside any child, then **Parent's summary**.
-
-Each visitor gets a private copy of the sample practice, so nobody else can hear you or change what you see. Your recordings are deleted after an hour, and your copy a day after your last visit.
+| | Child | Parent | Therapist |
+|---|---|---|---|
+| **Starts with** | A nickname, or a link | A link, or the device the child used | A practice name and a passcode |
+| **Can** | Say words and earn stars | See days, clear words and a tip | Choose words, hear slips, file reports |
+| **Cannot** | See another child | Play recordings, or read notes | See another therapist's children |
 
 > [!NOTE]
-> There is no public sign-up, because a real practice holds children's recordings. The **Sign in** page is for practices that were [set up on the server](#get-started). Children and parents never sign in. They open the link that their therapist sends.
+> A practice that nobody saves is deleted, with its recordings, a day after it was last used.
 
 The same app is also at [trillspeech.pages.dev](https://trillspeech.pages.dev), which passes every request to the Sprite.
 
@@ -99,15 +102,15 @@ Parents and therapists have their own pages, which are written for adults.
 
 ## Privacy
 
-- Trill asks only for a first name or a nickname.
+- Trill asks only for a nickname.
 - Recordings of clear words are never saved. Only the score is.
-- A flagged recording is deleted a minute after the therapist marks it as heard, or after 30 days. In the demo it is deleted after an hour.
+- A flagged recording is deleted a minute after the therapist marks it as heard, or after 30 days. If nobody saves the practice, everything is deleted a day after it was last used.
 - Expired recordings are never served, even if the Sprite was asleep when they expired.
 - Deepgram receives each clip to turn it into text, and the lines that Trill reads aloud, which never include a name. Box receives reports, and never recordings.
-- No child's voice is used in the demo or in our materials.
+- No child's voice is used in our videos or tests.
 
 > [!NOTE]
-> The Box connector cannot delete files. When a child is removed from Trill, reports that are already in Box stay there until the practice deletes them.
+> The Box connector cannot delete files. When a child is removed from Trill, reports that are already in Box stay there until the owner of the Box account deletes them. Each report shows the child's nickname.
 
 ## Get started
 
@@ -130,7 +133,6 @@ fly sprites create my-trill --label trill-app
 git clone https://github.com/Dominion116/trill.git && cd trill
 npm ci
 npm run build
-npm run add-practice   # asks for a practice name and a passcode
 npm run make-speech    # makes Trill's voice for the built-in words, so nobody waits
 ```
 
@@ -146,7 +148,7 @@ curl localhost:8080/api/health
 
 The last command should answer `{"ok":true,"deepgram":true,"box":true}`.
 
-**5. Open it to families.** The Sprite is private until you run this on your own computer:
+**5. Open it to families.** Anyone who can open Trill can create a practice, and hourly limits protect your Deepgram and Box accounts. The Sprite is private until you run this on your own computer:
 
 ```bash
 fly sprites config update my-trill --url-auth public
@@ -164,7 +166,7 @@ npm start      # the server, on port 8080
 npm run dev    # the site, which reloads as you edit
 ```
 
-The sample practice works without connectors, but scoring and filing do not, and your browser's own voice reads aloud. Run `npm test` for the server tests, which use stand-ins for Deepgram and Box.
+Scoring and filing need the connectors. Without them, your browser's own voice reads aloud. Run `npm test` for the server tests, which use stand-ins for Deepgram and Box.
 
 ### Settings
 
@@ -185,12 +187,14 @@ The sample practice works without connectors, but scoring and filing do not, and
 | `cloudflare/_worker.js` | The second address, which passes requests to the Sprite |
 | `src/practice/words.ts` | The word pairs and the tip for each sound |
 | `src/pages/` | The screens for children, parents and therapists |
+| `src/routes.ts` | Every address, and what search engines see |
 
 ## Limits
 
 - Trill supports practice. It does not diagnose, and it does not replace a therapist.
 - It can mishear a word, which is why the therapist can play every flagged try.
 - The word pairs and tips have not yet been reviewed by a speech and language therapist.
+- A lost passcode cannot be recovered.
 - It works in English only, and the lists for sounds in the middle and at the end of words are still short.
 
 ## Credits

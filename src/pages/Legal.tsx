@@ -1,6 +1,7 @@
-import { Fragment, useEffect } from 'react'
+import { Fragment } from 'react'
 import { BottomBar, LegalLinks } from '../components/legal'
 import { Header } from '../components/ui'
+import { mainNav } from '../content'
 import { updated, type Block, type LegalDoc } from '../legal'
 import { Rows } from './Docs'
 
@@ -14,15 +15,13 @@ const show = (b: Block, i: number) => typeof b === 'string' ? <p key={i}>{withLi
   : <Rows key={i} head={b.head} rows={b.rows} />
 
 export function Legal({ doc }: { doc: LegalDoc }) {
-  // The page draws after the browser has looked for the part named in the address, so it is found again here.
-  useEffect(() => { document.getElementById(location.hash.slice(1))?.scrollIntoView() }, [])
   return (
     <div className="frame">
       <a className="skip-link" href="#main">Skip to the main content</a>
       <div className="sheet">
         <Header start={[{ href: '/#how', label: 'How it works' }, { href: '/docs', label: 'Guide' }]}
           end={[{ href: '/privacy', label: 'Privacy', current: location.pathname.startsWith('/privacy') }, { href: '/terms', label: 'Terms', current: location.pathname.startsWith('/terms') }]}
-          cta={{ href: '/app', label: 'Open the demo' }} />
+          cta={mainNav.cta} />
         <main id="main" tabIndex={-1} className="wrap docs">
           <h1 className="docs__title">{doc.title}</h1>
           <p className="lede">{doc.intro}</p>

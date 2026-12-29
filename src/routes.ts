@@ -1,5 +1,5 @@
 /** Every address in Trill, with what search engines and link previews should say. The server and the browser both use this. */
-export type Page = 'landing' | 'design' | 'docs' | 'privacy' | 'terms' | 'check' | 'entry' | 'therapist' | 'child' | 'parent' | 'practice' | 'missing'
+export type Page = 'landing' | 'design' | 'docs' | 'privacy' | 'terms' | 'check' | 'start' | 'entry' | 'therapist' | 'child' | 'parents' | 'parent' | 'practice' | 'missing'
 export type Route = { page: Page; code: string; title: string; description: string; listed: boolean }
 
 const pages: [pattern: RegExp, page: Page, title: string, description: string, listed?: boolean][] = [
@@ -8,8 +8,9 @@ const pages: [pattern: RegExp, page: Page, title: string, description: string, l
   [/^\/docs$/, 'docs', 'Guide | Trill', 'Learn how Trill scores a word, what it stores, how long it keeps recordings and how to run it yourself.', true],
   [/^\/privacy$/, 'privacy', 'Privacy policy | Trill', 'Read what Trill collects about a child, who receives it, how long it is kept and how to have it deleted.', true],
   [/^\/terms$/, 'terms', 'Terms and conditions | Trill', 'Read the terms for using Trill, including what it can and cannot do for a child in speech therapy.', true],
-  [/^\/app$/, 'entry', 'Sign in or try the demo | Trill', 'Sign in to your speech therapy practice, or open a sample practice without an account.', true],
-  [/^\/app\/practice\/try$/, 'practice', 'Try a practice session | Trill', 'Say ten words into your microphone and see how Trill scores them. You do not need an account.', true],
+  [/^\/app\/start$/, 'start', 'I’m here to practise | Trill', 'Type a nickname, say ten words and earn stars. You do not need an account.', true],
+  [/^\/app\/parent$/, 'parents', 'I’m a parent | Trill', 'See how your child’s week of speech practice went and how you can help at home.', true],
+  [/^\/app\/sign-in$/, 'entry', 'I’m a therapist | Trill', 'Create a practice or sign in, then add a child and send them a practice link.', true],
   [/^\/app\/practice\/([\w-]+)$/, 'practice', 'Practice | Trill', 'Say ten words, earn stars and hear a gentle tip when a sound slips.'],
   [/^\/app\/parent\/([\w-]+)$/, 'parent', 'Weekly summary | Trill', 'See how a week of speech practice went and how you can help at home.'],
   [/^\/app\/therapist$/, 'therapist', 'Caseload | Trill', 'See who has practised, and hear the tries that need a therapist’s ear.'],
@@ -22,9 +23,9 @@ export function match(pathname: string): Route {
   const path = pathname.replace(/\/+$/, '') || '/'
   for (const [pattern, page, title, description, listed = false] of pages) {
     const found = path.match(pattern)
-    if (found) return { page, code: page === 'practice' ? path.split('/').pop()! : found[1] ?? '', title, description, listed }
+    if (found) return { page, code: found[1] ?? '', title, description, listed }
   }
-  return { page: 'missing', code: '', title: 'Page not found | Trill', description: 'This page does not exist. You can go to the home page or try a practice session.', listed: false }
+  return { page: 'missing', code: '', title: 'Page not found | Trill', description: 'This page does not exist. You can go back to the home page.', listed: false }
 }
 /** The addresses that belong in the sitemap. */
-export const listed = ['/', '/docs', '/app', '/app/practice/try', '/privacy', '/terms']
+export const listed = ['/', '/docs', '/app/start', '/app/parent', '/app/sign-in', '/privacy', '/terms']
