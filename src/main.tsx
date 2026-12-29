@@ -1,4 +1,4 @@
-import { StrictMode, type ReactNode } from 'react'
+import { StrictMode, useEffect, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/onest'
 import './styles/tokens.css'
@@ -11,6 +11,8 @@ import { Landing } from './pages/Landing'
 import { Design } from './pages/Design'
 import { Practice } from './pages/Practice'
 import { Entry } from './pages/Entry'
+import { Start } from './pages/Start'
+import { Parents } from './pages/Parents'
 import { Therapist } from './pages/Therapist'
 import { Child } from './pages/Child'
 import { Parent } from './pages/Parent'
@@ -23,7 +25,7 @@ import { match, type Page } from './routes'
 
 const { page, code, title, description } = match(location.pathname)
 const views: Record<Page, () => ReactNode> = {
-  landing: () => <Landing />, design: () => <Design />, docs: () => <Docs />, check: () => <Check />, entry: () => <Entry />,
+  landing: () => <Landing />, design: () => <Design />, docs: () => <Docs />, check: () => <Check />, start: () => <Start />, entry: () => <Entry />, parents: () => <Parents />,
   privacy: () => <Legal doc={privacy} />, terms: () => <Legal doc={terms} />,
   therapist: () => <Therapist />, child: () => <Child code={code} />, parent: () => <Parent code={code} />, practice: () => <Practice code={code} />,
   missing: () => <NotFound />,
@@ -32,4 +34,9 @@ const views: Record<Page, () => ReactNode> = {
 document.title = title
 document.querySelector('meta[name="description"]')?.setAttribute('content', description)
 
-createRoot(document.getElementById('root')!).render(<StrictMode>{views[page]()}</StrictMode>)
+function App() {
+  // The page draws after the browser has looked for the part named in the address, so it is found again here.
+  useEffect(() => { document.getElementById(location.hash.slice(1))?.scrollIntoView() }, [])
+  return views[page]()
+}
+createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)

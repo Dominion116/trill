@@ -1,11 +1,11 @@
 import { join } from 'node:path'
-import { lineFor, type Line } from '../src/practice/feedback.ts'
+import { lineFor, NICKNAME, type Line } from '../src/practice/feedback.ts'
 import { builtIn, knownWords, LIMIT, positions, soundNames } from '../src/practice/words.ts'
 import { openSpeech } from './speech.ts'
 
 // Makes the speech for every built-in word ahead of time, so that no child waits for a line to be made.
 const speech = await openSpeech(process.env.TRILL_DATA ?? join(import.meta.dirname, '..', 'data'))
-const lines = new Set([...knownWords].map((word) => `${word}.`))
+const lines = new Set([NICKNAME, ...[...knownWords].map((word) => `${word}.`)])
 for (const line of ['check', 'heard', 'help', 'silent', 'failed'] as Line[]) lines.add(lineFor(line))
 for (const last of [false, true]) lines.add(lineFor('unclear', { last }))
 for (let n = 1; n <= LIMIT; n++) lines.add(lineFor('hello', { words: n }))

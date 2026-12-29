@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Arrow, Bird, Header, Sparkle, SoundTile, SplitCta, StepCard, vars } from '../components/ui'
-import { PairGame } from '../components/PairGame'
-import { Board } from '../components/Board'
+import { Doors, People } from '../components/doors'
 import { sounds, steps } from '../content'
 
 const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
@@ -35,7 +34,7 @@ const colours: { group: string; items: [string, string, string?, string?][] }[] 
     ['orange', 'This holds the bird, highlights and the lead arrow.', 'ink', 'with ink'],
     ['pink', 'This is a picture tile.', 'ink', 'with ink'],
     ['lilac', 'This is a picture tile and the quiet arrow.', 'ink', 'with ink'],
-    ['sky', 'This is a picture tile and the board backdrop.', 'ink', 'with ink'],
+    ['sky', 'This is a picture tile and the therapist’s colour.', 'ink', 'with ink'],
   ] },
 ]
 
@@ -46,7 +45,7 @@ const type: [string, string, string, string, string][] = [
   ['Title', '--text-title', '1.3', '-0.015em', 'The therapist sets the sound.'],
   ['Large body', '--text-body-lg', '1.55', '-0.01em', 'The therapist stays in charge of the plan.'],
   ['Body', '--text-body', '1.5', '0', 'Each word has its own picture.'],
-  ['Small body', '--text-body-sm', '1.45', '0', 'This is a sample with set answers.'],
+  ['Small body', '--text-body-sm', '1.45', '0', 'Please use a nickname, and not a full name.'],
 ]
 
 const nav = [
@@ -158,7 +157,7 @@ export function Design() {
               <span className="tag">Made for ages 4 to 10</span>
               <span className="badge badge--success">Practised today</span>
               <span className="badge badge--warning">Heard “tea”</span>
-              <span className="badge board__unclear">Unclear</span>
+              <span className="badge tries__unclear">Unclear</span>
               <span style={{ fontSize: '1.5rem' }} className="highlight">carry on at home</span>
             </div>
             <h3>Fields keep their label in view.</h3>
@@ -172,9 +171,9 @@ export function Design() {
             <h3>Step cards explain one idea each, and only one is filled.</h3>
             <div className="ds-grid ds-grid--3">{steps.map((s) => <StepCard key={s.title} {...s} href="#components" />)}</div>
             <h3>The word pair shows how scoring works.</h3>
-            <div className="section--tint" style={{ margin: 0, padding: 'clamp(12px, 3vw, 32px)', borderRadius: 'var(--radius-card)' }}><PairGame /></div>
-            <h3>The board gives the therapist one child at a glance.</h3>
-            <div style={{ maxWidth: 640 }}><Board /></div>
+            <Doors />
+            <h3>Cards explain what each person can see.</h3>
+            <People />
           </Section>
 
           <Section id="motion" title="Pictures move when you touch them, and words stay still."

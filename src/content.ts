@@ -1,4 +1,3 @@
-import { tips } from './practice/words'
 import type { Layer, Sound } from './components/ui'
 
 /** Every picture in a tile starts with the sound that the tile practises. */
@@ -23,7 +22,7 @@ export const steps = [
   {
     title: 'The therapist sets the sound.',
     text: 'They pick a sound, choose the words and send you a private link.',
-    href: '#therapists', linkLabel: 'See what the therapist sees', fill: lilac,
+    href: '#people', linkLabel: 'See what each person can do', fill: lilac,
     layers: [
       { art: 'key', x: 22, y: 40, w: 24, depth: -6, tilt: -14 },
       { art: 'rabbit', x: 79, y: 38, w: 25, depth: -9, tilt: 10 },
@@ -33,7 +32,7 @@ export const steps = [
   {
     title: 'Your child says ten words.',
     text: 'Each word has its own picture. A clear try earns a star, and a slip gets a gentle tip.',
-    href: '#try', linkLabel: 'Try a sample word', fill: orange, solid: true,
+    href: '/app/start', linkLabel: 'Start practising', fill: orange, solid: true,
     layers: [
       { art: 'phone', x: 24, y: 48, w: 32, depth: -6, tilt: -12 },
       { art: 'star', x: 79, y: 36, w: 26, depth: -9, tilt: 12 },
@@ -52,10 +51,22 @@ export const steps = [
   },
 ]
 
-/** Minimal pairs: a slip on the target sound makes a different real word. */
-export const pairs = [
-  { id: 'key', focus: 'k at the start', target: 'key', heard: 'tea', slip: 'the k sound came out as t', tip: tips.k },
-  { id: 'ring', focus: 'r at the start', target: 'ring', heard: 'wing', slip: 'the r sound came out as w', tip: tips.r },
-  { id: 'fan', focus: 'f at the start', target: 'fan', heard: 'pan', slip: 'the f sound came out as p', tip: tips.f },
-  { id: 'mouse', focus: 's at the end', target: 'mouse', heard: 'mouth', slip: 'the s sound came out as th', tip: tips.s },
+/** The three doors. Each has the same name everywhere. */
+export const doors = [
+  { href: '/app/start', name: 'I’m here to practise', text: 'Type a nickname, say ten words and earn stars.', art: 'mic', fill: orange },
+  { href: '/app/parent', name: 'I’m a parent', text: 'See how your child’s week went.', art: 'house', fill: pink },
+  { href: '/app/therapist', name: 'I’m a therapist', text: 'Add a child, send a link and hear the tries that went wrong.', art: 'clipboard', fill: sky },
 ]
+
+export const people = [
+  { title: 'Children play and earn stars.', fill: orange, art: 'star', points: ['They type a nickname, and they never need an account.', 'Trill reads each word aloud, and gives a tip when a sound slips.', 'They never see another child.'] },
+  { title: 'Parents see the week.', fill: pink, art: 'house', points: ['They see the days practised, the clear words and a tip for this week’s sound.', 'They see only their own child.', 'They cannot play recordings or read the therapist’s notes.'] },
+  { title: 'Therapists hear what matters.', fill: sky, art: 'headphone', points: ['They choose the sounds and words, and they decide when a child is ready to move on.', 'They hear the tries that went wrong, and get a report each week.', 'They see only the children in their own practice.'] },
+]
+
+/** The links at the top of every public page. */
+export const mainNav = {
+  start: [{ href: '/#how', label: 'How it works' }, { href: '/#people', label: 'Who sees what' }],
+  end: [{ href: '/docs', label: 'Guide' }, { href: '/#privacy', label: 'Privacy' }],
+  cta: { href: '/#start', label: 'Get started' },
+}

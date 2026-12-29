@@ -15,8 +15,7 @@
     "preview": "vite preview",
     "start": "node server/main.ts",
     "test": "node --test \"server/*.test.ts\"",
-    "make-speech": "node server/make-speech.ts",
-    "add-practice": "node server/add-practice.ts"
+    "make-speech": "node server/make-speech.ts"
   },
   "dependencies": {
     "@fastify/static": "^11.0.0",

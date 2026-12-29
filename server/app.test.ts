@@ -3,7 +3,8 @@ import { mkdtemp, readdir, utimes } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { after, before, mock, test } from 'node:test'
+import { DatabaseSync } from 'node:sqlite'
+import { after, afterEach, before, beforeEach, mock, test } from 'node:test'
 import type { PracticeRecord } from '../src/practice/words.ts'
 import { buildApp } from './app.ts'
 import { openStore, type Store } from './db.ts'
@@ -46,47 +47,84 @@ before(async () => {
   process.env.TRILL_DEEPGRAM_URL = `http://localhost:${(deepgram.address() as { port: number }).port}`
   await new Promise<void>((r) => boxServer.listen(0, r))
   process.env.TRILL_BOX_URL = `http://localhost:${(boxServer.address() as { port: number }).port}`
+})
+after(() => { deepgram.close(); boxServer.close() })
+beforeEach(async () => {
+  box.clear()
   data = await mkdtemp(join(tmpdir(), 'trill-'))
   store = openStore(data)
   app = await buildApp({ store, data, dist: join(import.meta.dirname, '..', 'public') })
 })
-after(async () => { await app.close(); store.close(); deepgram.close(); boxServer.close() })
+afterEach(async () => { mock.timers.reset(); await app.close(); store.close() })
 
 const cookieOf = (r: { headers: Record<string, unknown> }) => String(r.headers['set-cookie']).split(';')[0]
-const demo = async () => { const r = await app.inject({ method: 'POST', url: '/api/demo' }); return { cookie: cookieOf(r), guest: r.json().guest as string } }
+const post = (url: string, payload: object, cookie?: string) => app.inject({ method: 'POST', url, headers: cookie ? { cookie } : {}, payload })
+/** Starts as a child on a new device, or on a device that already has a cookie. */
+const start = async (name = 'Sam', cookie?: string) => {
+  const r = await post('/api/start', { name }, cookie)
+  return { cookie: cookie ?? cookieOf(r), code: r.json().code as string, reply: r }
+}
+const secret = 'a long passcode'
+const create = async (name: string, cookie?: string) => { const r = await post('/api/practices', { name, passcode: secret }, cookie); return { reply: r, cookie: cookie ?? cookieOf(r) } }
+const add = (cookie: string, name: string) => post('/api/children', { name, sound: 'k', position: 'at the start' }, cookie)
 const practice = async (cookie: string) => (await app.inject({ url: '/api/practice?zone=Africa/Lagos', headers: { cookie } })).json() as PracticeRecord
 const attempt = (code: string, word = 'key', run = 'run-12345') => app.inject({
   method: 'POST', url: `/api/session/${code}/try?word=${word}&run=${run}`, headers: { 'content-type': 'audio/webm;codecs=opus' }, payload: Buffer.from('sound') })
 const clips = () => readdir(store.clips)
 
-test('the sample practice has the week that the board expects', async () => {
-  const { cookie } = await demo()
+test('nothing exists until a child types a nickname', async () => {
+  assert.equal((await app.inject('/api/practice')).statusCode, 401)
+  for (const name of ['', '   ', 'x'.repeat(25)]) assert.equal((await post('/api/start', { name })).statusCode, 400)
+  assert.equal((await post('/api/start', {})).statusCode, 400)
+  const { cookie, code } = await start(' Sam ')
   const p = await practice(cookie)
-  assert.deepEqual(p.children.map((c) => c.name), ['Ada', 'Tobi', 'Mia', 'Guest'])
-  const [ada, tobi, mia, guest] = p.children
-  assert.deepEqual(ada.week.map((d) => d.clear), [6, 0, 7, 8, 0, 8, 9])
-  assert.deepEqual(ada.week.map((d) => d.said), [10, 0, 10, 10, 0, 10, 10])
-  assert.deepEqual(ada.flags.map((f) => [f.target, f.heard, f.clip]), [['key', 'tea', false], ['car', 'tar', false], ['cap', null, false]])
-  assert.deepEqual([ada.lastDays, tobi.lastDays, mia.lastDays, guest.lastDays], [0, 1, 6, null])
-  assert.equal((await app.inject(`/api/session/${ada.code}`)).json().days, 1)
-  assert.equal((await app.inject(`/api/session/${tobi.code}`)).json().days, 2)
+  assert.deepEqual([p.temporary, p.children.map((c) => [c.name, c.lastDays, c.flags.length])], [true, [['Sam', null, 0]]])
+  const again = await start('sam', cookie)
+  assert.equal(again.code, code, 'the same nickname on the same device goes on with the same scores')
+  assert.notEqual((await start('Ife', cookie)).code, code)
+  assert.equal((await practice(cookie)).children.length, 2)
+  const other = await start('Sam')
+  assert.notEqual(other.code, code)
+  assert.equal((await practice(other.cookie)).children.length, 1, 'another device never sees these children')
+  const session = async (c?: string) => (await app.inject({ url: `/api/session/${code}`, headers: c ? { cookie: c } : {} })).json()
+  assert.deepEqual([(await session(cookie)).board, (await session(other.cookie)).board, (await session()).board, (await session()).words.length], [true, false, false, 10])
+})
+
+test('a therapist starts with an empty board, and a saved practice keeps what was already said', async () => {
+  const mine = await create('Lakeside')
+  assert.deepEqual(await practice(mine.cookie), { name: 'Lakeside', temporary: false, children: [] })
+  assert.equal((await create('LAKESIDE')).reply.statusCode, 409, 'two practices cannot share a name')
+  assert.equal((await post('/api/practices', { name: 'Short', passcode: '1234567' })).statusCode, 400)
+
+  const { cookie, code } = await start()
+  says = 'tea'; await attempt(code)
+  assert.equal((await post(`/api/children/${code}/report`, {}, cookie)).statusCode, 409, 'a report needs the name of a practice')
+  assert.equal((await create('Harbour', cookie)).reply.statusCode, 200)
+  const login = (name: string, passcode = secret) => post('/api/login', { name, passcode })
+  assert.equal((await login('Harbour', 'wrong')).statusCode, 401)
+  assert.equal((await login('Nobody')).statusCode, 401)
+  const p = await practice(cookieOf(await login('harbour')))
+  assert.deepEqual([p.name, p.temporary, p.children[0].name, p.children[0].flags.length], ['Harbour', false, 'Sam', 1])
+  for (let i = 0; i < 10; i++) await login('Harbour', 'wrong')
+  assert.equal((await login('Harbour')).statusCode, 429, 'guessing a passcode is slowed down')
+  assert.equal((await login('Lakeside')).statusCode, 200, 'and it does not lock out anyone else')
 })
 
 test('a slip is kept for its own therapist only, then deleted once heard', async () => {
-  const a = await demo(), b = await demo()
+  const a = await start(), b = await start()
   says = 'Key.'
-  assert.equal((await attempt(a.guest)).json().label, 'correct')
+  assert.equal((await attempt(a.code)).json().label, 'correct')
   assert.equal((await clips()).length, 0)
   says = 'T.'
-  assert.equal((await attempt(a.guest, 'key', 'run-67890')).json().label, 'slip')
-  const [flag] = (await practice(a.cookie)).children[3].flags
+  assert.equal((await attempt(a.code, 'key', 'run-67890')).json().label, 'slip')
+  const [flag] = (await practice(a.cookie)).children[0].flags
   assert.deepEqual([flag.target, flag.heard, flag.clip], ['key', 'tea', true])
   const play = (cookie?: string) => app.inject({ url: `/api/tries/${flag.id}/clip`, headers: cookie ? { cookie } : {} })
   assert.equal((await play()).statusCode, 401)
   assert.equal((await play(b.cookie)).statusCode, 404)
   const mine = await play(a.cookie)
   assert.deepEqual([mine.statusCode, mine.body, mine.headers['content-type'], mine.headers['cache-control']], [200, 'sound', 'audio/webm', 'no-store'])
-  assert.equal((await practice(b.cookie)).children[3].flags.length, 0)
+  assert.equal((await practice(b.cookie)).children[0].flags.length, 0)
 
   const review = (heard: boolean, cookie = a.cookie) => app.inject({ method: 'POST', url: `/api/tries/${flag.id}`, headers: { cookie }, payload: { heard } })
   assert.equal((await review(true, b.cookie)).statusCode, 404)
@@ -105,43 +143,43 @@ test('a slip is kept for its own therapist only, then deleted once heard', async
   mock.timers.reset()
 })
 
-test('demo clips stop being served after an hour, even before a sweep, and are then deleted', async () => {
-  const { cookie, guest } = await demo()
+test('a temporary practice is deleted a day after its last use, with its recordings', async () => {
+  const { cookie, code } = await start()
   says = 'T'
-  await attempt(guest)
-  const [flag] = (await practice(cookie)).children[3].flags
-  mock.timers.enable({ apis: ['Date'], now: Date.now() + 3_601_000 })
-  assert.equal((await practice(cookie)).children[3].flags.length, 0)
+  await attempt(code)
+  const [flag] = (await practice(cookie)).children[0].flags
+  mock.timers.enable({ apis: ['Date'], now: Date.now() + 86_401_000 })
+  assert.equal((await practice(cookie)).children[0].flags.length, 0)
   assert.equal((await app.inject({ url: `/api/tries/${flag.id}/clip`, headers: { cookie } })).statusCode, 404)
   await store.sweep()
   assert.equal((await clips()).length, 0)
+  assert.equal((await practice(cookie)).children.length, 1, 'it was opened a moment ago')
+  mock.timers.tick(86_401_000)
+  await store.sweep()
+  assert.equal((await app.inject({ url: '/api/practice', headers: { cookie } })).statusCode, 401)
+  assert.equal((await app.inject(`/api/session/${code}`)).statusCode, 404)
   mock.timers.reset()
 })
 
-test('a real practice keeps clips for 30 days and signs in with its passcode', async () => {
-  store.addPractice('Riverside', 'a long passcode')
-  const login = (passcode: string) => app.inject({ method: 'POST', url: '/api/login', payload: { passcode } })
-  assert.equal((await login('wrong')).statusCode, 401)
-  let cookie = cookieOf(await login('a long passcode'))
-  const add = (name: string) => app.inject({ method: 'POST', url: '/api/children', headers: { cookie }, payload: { name, sound: 'k', position: 'at the start' } })
-  const { code } = (await add('Bea')).json()
-  assert.equal((await add('bea')).statusCode, 409)
+test('a saved practice keeps clips for 30 days, and removing a child deletes them at once', async () => {
+  let { cookie } = await create('Riverside')
+  const login = () => post('/api/login', { name: 'Riverside', passcode: secret })
+  const { code } = (await add(cookie, 'Bea')).json()
+  assert.equal((await add(cookie, 'bea')).statusCode, 409)
   await attempt(code)
   mock.timers.enable({ apis: ['Date'], now: Date.now() + 29 * 86_400_000 })
   await store.sweep()
-  assert.equal((await practice(cookieOf(await login('a long passcode')))).children[0].flags.length, 1)
+  assert.equal((await practice(cookieOf(await login()))).children[0].flags.length, 1)
   mock.timers.tick(2 * 86_400_000)
   await store.sweep()
   assert.equal((await clips()).length, 0)
   mock.timers.reset()
 
-  cookie = cookieOf(await login('a long passcode'))
+  cookie = cookieOf(await login())
   const patch = (payload: object) => app.inject({ method: 'PATCH', url: `/api/children/${code}`, headers: { cookie }, payload })
   assert.equal((await patch({ words: [{ word: 'kid', pair: 'tid', sound: 'k' }] })).statusCode, 200)
   assert.equal((await patch({ words: [{ word: 'kid', pair: 'tid', sound: 'k', art: '../x' }] })).statusCode, 400)
   assert.deepEqual((await app.inject(`/api/session/${code}`)).json().words.map((w: { word: string }) => w.word), ['kid'])
-  const visit = await app.inject({ method: 'POST', url: '/api/demo?visit=session', headers: { cookie } })
-  assert.equal(visit.headers['set-cookie'], undefined, 'trying a session does not sign a therapist out')
   await attempt(code, 'kid')
   assert.equal((await clips()).length, 1)
   const gone = await app.inject({ method: 'DELETE', url: `/api/children/${code}`, headers: { cookie } })
@@ -151,17 +189,17 @@ test('a real practice keeps clips for 30 days and signs in with its passcode', a
 })
 
 test('two tries at one word count once, and a parent never sees recordings or notes', async () => {
-  const { cookie, guest } = await demo()
-  await app.inject({ method: 'PATCH', url: `/api/children/${guest}`, headers: { cookie }, payload: { note: 'Private.' } })
-  says = 'tea'; await attempt(guest)
-  says = 'key'; await attempt(guest)
-  const { child } = (await app.inject(`/api/parent/${guest}`)).json()
+  const { cookie, code } = await start()
+  await app.inject({ method: 'PATCH', url: `/api/children/${code}`, headers: { cookie }, payload: { note: 'Private.' } })
+  says = 'tea'; await attempt(code)
+  says = 'key'; await attempt(code)
+  const { child } = (await app.inject(`/api/parent/${code}`)).json()
   assert.deepEqual([child.week[6].clear, child.week[6].said, child.flags, child.note], [1, 1, [], ''])
 })
 
 test('speech is made once, and only for messages that Trill knows', async () => {
-  const { guest } = await demo()
-  const say = (q: string) => app.inject(`/api/session/${guest}/say?${q}`)
+  const { code } = await start()
+  const say = (q: string) => app.inject(`/api/session/${code}/say?${q}`)
   const from = calls
   assert.equal((await say('line=slip&word=key')).body, 'mp3')
   assert.equal((await say('line=slip&word=key')).statusCode, 200)
@@ -176,38 +214,57 @@ test('speech is made once, and only for messages that Trill knows', async () => 
 })
 
 test('a failure at Deepgram is retried once, saves nothing and hides the detail', async () => {
-  const { cookie, guest } = await demo()
+  const { cookie, code } = await start()
   status = 502
   const from = calls, kept = (await clips()).length
-  const r = await attempt(guest)
+  const r = await attempt(code)
   status = 200
   assert.deepEqual([r.statusCode, r.json()], [502, { error: 'Something went wrong.' }])
   assert.equal(calls, from + 2)
-  assert.equal((await practice(cookie)).children[3].lastDays, null)
+  assert.equal((await practice(cookie)).children[0].lastDays, null)
   assert.equal((await clips()).length, kept)
 })
 
 const file = (cookie: string, code: string) => app.inject({ method: 'POST', url: `/api/children/${code}/report`, headers: { cookie } })
 
-test('the demo files only its made-up children, always over the same file', async () => {
-  box.clear()
-  const a = await demo(), b = await demo()
-  const [ada, , , guest] = (await practice(a.cookie)).children
-  assert.equal((await file(a.cookie, ada.code)).statusCode, 200)
-  assert.equal((await file(b.cookie, (await practice(b.cookie)).children[0].code)).statusCode, 200)
-  assert.deepEqual(names(), ['Trill reports', 'Songbird Speech Practice (demo)', 'Ada, sample report.pdf'])
-  says = 'key'; await attempt(guest.code)
-  assert.equal((await file(a.cookie, guest.code)).statusCode, 404)
-  assert.equal((await file(b.cookie, ada.code)).statusCode, 404, 'a report belongs to its own practice')
-  const copy = await app.inject({ url: `/api/children/${ada.code}/report`, headers: { cookie: a.cookie } })
+test('a report shows what a child really said, and belongs to its own practice', async () => {
+  const a = await create('Songbird'), b = await create('Meadow')
+  const { code } = (await add(a.cookie, 'Tola')).json()
+  assert.equal((await file(a.cookie, code)).statusCode, 404, 'there is no report before the first session')
+  says = 'key'; await attempt(code)
+  assert.equal((await file(b.cookie, code)).statusCode, 404)
+  assert.equal((await file(a.cookie, code)).statusCode, 200)
+  assert.equal((await file(a.cookie, code)).statusCode, 200)
+  assert.deepEqual([names().slice(0, 2), names()[2].startsWith('Tola, week ending '), names().length], [['Trill reports', 'Songbird'], true, 3])
+  const copy = await app.inject({ url: `/api/children/${code}/report`, headers: { cookie: a.cookie } })
   assert.equal(copy.headers['content-type'], 'application/pdf')
   assert.ok(copy.body.includes('%PDF'))
+  assert.equal((await app.inject({ url: `/api/children/${code}/report`, headers: { cookie: b.cookie } })).statusCode, 404)
+})
+
+test('the first version’s sample practices are removed, and real ones are kept', async () => {
+  const old = await mkdtemp(join(tmpdir(), 'trill-old-'))
+  const db = new DatabaseSync(join(old, 'trill.db'))
+  db.exec(`
+    CREATE TABLE practices (id TEXT PRIMARY KEY, name TEXT NOT NULL, demo INTEGER NOT NULL, passcode TEXT, seen INTEGER NOT NULL);
+    CREATE TABLE children (code TEXT PRIMARY KEY, practice TEXT NOT NULL REFERENCES practices ON DELETE CASCADE, name TEXT NOT NULL, sound TEXT NOT NULL,
+      position TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', lists TEXT NOT NULL DEFAULT '{}', guest INTEGER NOT NULL DEFAULT 0);
+    CREATE TABLE tries (id TEXT PRIMARY KEY, child TEXT NOT NULL REFERENCES children ON DELETE CASCADE, run TEXT NOT NULL, word TEXT NOT NULL,
+      label TEXT NOT NULL, heard TEXT, at INTEGER NOT NULL, clip TEXT, sample INTEGER NOT NULL DEFAULT 0, reviewed INTEGER);
+    INSERT INTO practices VALUES ('d', 'Songbird Speech Practice', 1, NULL, ${Date.now()}), ('r', 'Real', 0, 'aa:bb', ${Date.now()});
+    INSERT INTO children (code, practice, name, sound, position) VALUES ('ada', 'd', 'Ada', 'k', 'at the start'), ('bea', 'r', 'Bea', 'k', 'at the start');
+    INSERT INTO tries (id, child, run, word, label, at, sample) VALUES ('1', 'ada', 'x', 'key', 'correct', 1, 1), ('2', 'bea', 'x', 'key', 'correct', ${Date.now()}, 0);`)
+  db.close()
+  openStore(old).close()
+  const now = openStore(old)
+  assert.deepEqual(now.savedPractices().map((p) => p.name), ['Real'])
+  assert.equal(now.session('ada', 'UTC'), undefined)
+  assert.equal(now.parent('bea', 'UTC')?.child.lastDays, 0)
+  now.close()
 })
 
 test('the weekly run files real practices, and never replaces another child’s report', async () => {
-  box.clear()
-  store.addPractice('Hill/Top', 'another passcode')
-  const id = store.findByPasscode('another passcode')!
+  const id = store.addPractice('Hill/Top', secret)
   const first = store.addChild(id, 'Ọlá', 'k', 'at the start')
   store.addChild(id, 'Not yet', 'k', 'at the start')
   says = 'key'; await attempt(first)
@@ -233,6 +290,7 @@ test('each page has its own details, and private pages stay out of search', asyn
   assert.equal((await get('/app/parent/abc123')).headers['x-robots-tag'], 'noindex, nofollow')
   const { html } = fillHead('<!--head-->old<!--/head-->', '/app/parent/abc123', 'https://trill.example')
   assert.ok(!html.includes('abc123') && !html.includes('old') && html.includes('Weekly summary | Trill'))
+  assert.equal((await get('/app/practice/try')).headers.location, '/app/start')
   const map = (await get('/sitemap.xml')).body
   for (const [, url] of map.matchAll(/<loc>(.*?)<\/loc>/g)) {
     const page = await get(new URL(url).pathname)

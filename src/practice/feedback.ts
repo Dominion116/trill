@@ -19,6 +19,8 @@ export function feedback(phase: Phase, w: Word, last: boolean): { title: string;
 }
 
 export const HELP = 'Please ask a grown-up to help.'
+/** Trill says this before a child has a session. */
+export const NICKNAME = 'What is your nickname? A grown-up can help you type it.'
 export const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 export const greeting = (name: string, words: number) => ({
   title: `Hello${name && `, ${name}`}. Let’s play with words.`,

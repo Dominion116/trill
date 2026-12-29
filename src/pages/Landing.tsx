@@ -1,9 +1,8 @@
 import { useRef, useState } from 'react'
 import { BottomBar, LegalLinks } from '../components/legal'
-import { Arrow, Bird, Header, Scene, Sparkle, SoundTile, SplitCta, StepCard, useOneShot } from '../components/ui'
-import { PairGame } from '../components/PairGame'
-import { Board } from '../components/Board'
-import { sounds, steps } from '../content'
+import { Arrow, Bird, Header, Scene, Sparkle, SoundTile, StepCard, useOneShot } from '../components/ui'
+import { Doors, People } from '../components/doors'
+import { mainNav, sounds, steps } from '../content'
 import { canSpeak } from '../sound'
 
 function Sounds() {
@@ -34,9 +33,9 @@ function Sounds() {
 }
 
 const promises = [
-  ['Children do not need an account.', 'The therapist enters a first name or a nickname, and Trill asks for nothing else about your child.'],
+  ['Children do not need an account.', 'Trill asks for a nickname, and for nothing else about your child.'],
   ['Clear tries are not kept.', 'When a word is said correctly, Trill saves the score and deletes the recording.'],
-  ['Flagged recordings are deleted.', 'Each one is removed once the therapist has reviewed it, or after 30 days at the latest.'],
+  ['Flagged recordings are deleted.', 'Each one is removed once the therapist has heard it, or after 30 days at the latest. Practice without a therapist is deleted after a day.'],
   ['One outside service hears the clip.', 'Trill sends each short recording to Deepgram, which turns the speech into text so that the word can be scored. Deepgram may not use it for training.'],
 ]
 
@@ -52,24 +51,18 @@ function Lock() {
         { art: 'lock', x: 50, y: 58, w: 52, depth: 9 },
       ]} />
       <span className="privacy__caption">
-        {open ? 'Trill never uses a child’s voice in a demonstration. An adult imitates the errors instead.' : 'Tap the lock to read one more promise.'}
+        {open ? 'Our own videos never use a child’s voice. An adult or a computer imitates the errors instead.' : 'Tap the lock to read one more promise.'}
       </span>
     </button>
   )
 }
-
-const cta = { href: '#try', label: 'Try a word' }
 
 export function Landing() {
   return (
     <div className="frame" id="top">
       <a className="skip-link" href="#main">Skip to the main content</a>
       <div className="sheet">
-        <Header
-          start={[{ href: '#how', label: 'How it works' }, { href: '#sounds', label: 'Sounds' }, { href: '#therapists', label: 'For therapists' }]}
-          end={[{ href: '#privacy', label: 'Privacy' }, { href: '/app', label: 'Sign in' }]}
-          cta={cta}
-        />
+        <Header {...mainNav} />
         <main id="main" tabIndex={-1}>
           <section className="wrap hero">
             <div className="hero__tags">
@@ -77,8 +70,7 @@ export function Landing() {
               <span className="tag">Ten words a session</span>
             </div>
             <Sparkle size={34} at={{ insetInlineStart: '9%', insetBlockStart: '9%' }} />
-            <Sparkle size={48} at={{ insetInlineEnd: '13%', insetBlockStart: '27%' }} />
-            <Sparkle size={30} at={{ insetInlineEnd: '10%', insetBlockEnd: '25%' }} />
+            <Sparkle size={48} at={{ insetInlineEnd: '13%', insetBlockStart: '24%' }} />
             <h1 className="sr-only">Practise speech at home, and your therapist will hear it.</h1>
             <div className="display hero__title">
               <span aria-hidden="true">Practise speech </span>
@@ -91,9 +83,10 @@ export function Landing() {
                 therapist will hear it.
               </span>
             </div>
-            <div className="hero__foot" data-cta>
+            <div className="hero__foot" id="start" data-cta>
               <p>Trill turns speech homework into a short picture game. It listens to each word and shows the therapist how the week went.</p>
-              <SplitCta href="#try">Try a word</SplitCta>
+              <h2>Who are you?</h2>
+              <Doors />
             </div>
           </section>
 
@@ -109,26 +102,12 @@ export function Landing() {
             </div>
           </section>
 
-          <section className="section section--tint" id="try" data-cta aria-labelledby="try-title">
-            <div className="wrap">
-              <div className="split-head">
-                <h2 id="try-title" className="section-title">One wrong sound can make a different word.</h2>
-                <p className="lede">Therapists call these words minimal pairs. When a child aims for “key” and says “tea”, Trill can tell which sound slipped.</p>
-              </div>
-              <PairGame />
+          <section className="wrap section" id="people" aria-labelledby="people-title">
+            <div className="split-head">
+              <h2 id="people-title" className="section-title">Each person sees only what they need.</h2>
+              <p className="lede">A board starts empty, and it fills only with what a child has really said. Trill does not diagnose, and it does not replace a therapist.</p>
             </div>
-          </section>
-
-          <section className="wrap section" id="therapists" aria-labelledby="therapists-title">
-            <div className="therapists">
-              <div className="therapists__copy">
-                <h2 id="therapists-title" className="section-title">If you are a therapist, you can hear the week before the session.</h2>
-                <p className="lede">Trill keeps the tries that need your ear, so you do not have to listen to every word.</p>
-                <p className="lede">You choose the sounds, and you decide when a child is ready to move on. Trill does not diagnose, and it does not replace you.</p>
-                <a className="btn btn--secondary" style={{ justifySelf: 'start' }} href="/app">Open the sample practice</a>
-              </div>
-              <Board />
-            </div>
+            <People />
           </section>
 
           <section className="wrap section section--last" id="privacy" aria-labelledby="privacy-title">
@@ -150,7 +129,7 @@ export function Landing() {
             <Sparkle size={30} at={{ insetInlineEnd: '10%', insetBlockStart: '52%' }} />
             <p className="closing__title display">Let therapy <span className="highlight">carry on at home</span> between sessions.</p>
             <p className="closing__text">A trill is a speech sound, and it is also the call of a songbird. We think practice should feel a little like both.</p>
-            <a className="btn btn--primary" href="#try">Try a word</a>
+            <a className="btn btn--primary" href="#start">Get started</a>
             <div className="closing__bar">
               <p>Trill is open source under the MIT licence.</p>
               <p><a href="/design">View the design system</a></p>
@@ -160,7 +139,7 @@ export function Landing() {
           <LegalLinks />
         </footer>
       </div>
-      <BottomBar cta={cta} />
+      <BottomBar cta={mainNav.cta} />
     </div>
   )
 }

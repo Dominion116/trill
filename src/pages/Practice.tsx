@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Bird, Sparkle, SplitCta, vars } from '../components/ui'
 import { api, zone } from '../practice/api'
+import { rememberChild } from '../practice/device'
 import { count, ending, feedback, greeting, HELP, lineFor, needsWord, type Line, type Phase } from '../practice/feedback'
 import { useRecorder } from '../practice/recorder'
-import { openDemo, useLoaded } from '../practice/store'
+import { useLoaded } from '../practice/store'
 import type { Label, Session } from '../practice/words'
 import { canSpeak, hush, prepare, say, speak, trill, TRILL_MS, wakeSound } from '../sound'
 
@@ -44,9 +45,9 @@ function Shell({ children, top, note }: { children: ReactNode; top?: ReactNode; 
 }
 
 const privacy = (s: Session) =>
-  `For grown-ups: Trill sends each recording to Deepgram to be scored. A try that goes wrong is kept for ${s.demo ? 'an hour in this demo' : 'the therapist for up to 30 days'}, and clear tries are not kept.`
+  `For grown-ups: Trill sends each recording to Deepgram to be scored. A try that goes wrong is kept for ${s.temporary ? 'up to a day, unless a therapist saves the practice' : 'the therapist for up to 30 days'}. Clear tries are not kept.`
 
-function Game({ session, board }: { session: Session; board: boolean }) {
+function Game({ session }: { session: Session }) {
   const { code } = session
   const note = privacy(session)
   const [practiceRun] = useState(() => crypto.randomUUID())
@@ -115,6 +116,7 @@ function Game({ session, board }: { session: Session; board: boolean }) {
       next = clip
         ? (await api<{ label: Label }>(`/session/${code}/try?${new URLSearchParams({ word: word.word, run: practiceRun })}`, 'POST', clip)).label
         : 'silent'
+      if (clip) rememberChild(code)
     } catch { next = 'failed' }
     if (id !== run.current) return
     setPhase(next)
@@ -155,13 +157,11 @@ function Game({ session, board }: { session: Session; board: boolean }) {
           </p>
           <SplitCta href="/">I am done</SplitCta>
           <button type="button" className="btn btn--secondary" onClick={() => location.reload()}>Play again</button>
-          {(board || session.name) && (
-            <div className="finish__adults">
-              <p>For grown-ups</p>
-              {session.name && <a className="finish__week" href={`/app/parent/${code}`}>See how the week went</a>}
-              {board && <a className="finish__week" href="/app/therapist">See what a therapist sees after this session</a>}
-            </div>
-          )}
+          <div className="finish__adults">
+            <p>For grown-ups</p>
+            <a className="finish__week" href={`/app/parent/${code}`}>I’m a parent</a>
+            {session.board && <a className="finish__week" href="/app/therapist">I’m a therapist</a>}
+          </div>
         </div>
       </Shell>
     )
@@ -271,16 +271,8 @@ function Game({ session, board }: { session: Session; board: boolean }) {
   )
 }
 
-type Opened = { session: Session; board: boolean }
-async function open(code: string): Promise<Opened> {
-  // The public "try" link leads to the guest in the visitor's own copy of the sample practice.
-  const demo = code === 'try' ? await openDemo('session') : undefined
-  const session = await api<Session>(`/session/${demo?.guest ?? code}?zone=${encodeURIComponent(zone)}`)
-  return { session, board: !!demo?.board }
-}
-
 export function Practice({ code }: { code: string }) {
-  const [opened, again] = useLoaded(() => open(code))
+  const [opened, again] = useLoaded(() => api<Session>(`/session/${code}?zone=${encodeURIComponent(zone)}`))
   if (opened === 'loading') return (
     <Shell>
       <div className="notice is-late" role="status">
@@ -301,13 +293,12 @@ export function Practice({ code }: { code: string }) {
   if (opened === 'missing') return (
     <Shell>
       <Notice art="key" title={HELP}>
-        <p className="lede">This practice link does not work. Check that the whole link was copied, or ask your therapist to send a new one.</p>
-        <SplitCta href="/">Go to the home page</SplitCta>
+        <p className="lede">This practice link does not work. Check that the whole link was copied, or ask your therapist to send a new one. Practice without a therapist is deleted after a day.</p>
+        <SplitCta href="/app/start">Start again</SplitCta>
       </Notice>
     </Shell>
   )
-  const { session, board } = opened
-  if (!session.words.length) return (
+  if (!opened.words.length) return (
     <Shell>
       <Notice art="clipboard" title="Your words are not ready yet.">
         <p className="lede">For grown-ups: the therapist is still choosing the words. This link will work as soon as the list is ready.</p>
@@ -315,5 +306,5 @@ export function Practice({ code }: { code: string }) {
       </Notice>
     </Shell>
   )
-  return <Game session={session} board={board} />
+  return <Game session={opened} />
 }

@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { SplitCta, vars } from '../components/ui'
+import { vars } from '../components/ui'
 import { AppHeader, count, Dialog, HeardToast, heardMessage, lastPractised, plural, quiet, ShareDialog, Tries, type Heard } from '../components/caseload'
-import { addChild, openDemo, reload, review, usePractice, type Child, type Flag } from '../practice/store'
+import { addChild, reload, review, usePractice, type Child, type Flag } from '../practice/store'
 import { positions, soundNames, type Position } from '../practice/words'
-import { canSpeak } from '../sound'
 
 const filters = [
   { id: 'all', label: 'Everyone', test: () => true, empty: '' },
@@ -21,11 +20,11 @@ function Row({ child, onShare, onReview }: { child: Child; onShare: () => void; 
       <div className="row__main">
         <div className="row__who">
           <h3><a className="row__link" href={`/app/therapist/child/${child.code}`}>{child.name}</a></h3>
-          <p>{child.guest ? 'This is you, when you try a session.' : `Practises ${child.focus}`}</p>
+          <p>Practises {child.focus}</p>
         </div>
         <div className="row__when">
           <span className={`badge ${quiet(child) ? 'badge--warning' : 'badge--success'}`}>{lastPractised(child)}</span>
-          <p>{child.days ? `${count(child.days)} of the last seven days` : child.guest ? 'Try a session to begin.' : 'Send the link to begin.'}</p>
+          <p>{child.days ? `${count(child.days)} of the last seven days` : 'Send the link to begin.'}</p>
         </div>
         <div className="row__score">
           {child.said > 0 ? (
@@ -41,7 +40,7 @@ function Row({ child, onShare, onReview }: { child: Child; onShare: () => void; 
                 {shown ? 'Close the list' : `Hear ${n} ${plural(n, 'try', 'tries')}`}
               </button>
             : child.said > 0 && <span className="row__done">All tries are heard</span>}
-          <button type="button" className="btn btn--secondary btn--small" onClick={onShare} aria-label={`Share ${child.name}’s practice link`}>Share link</button>
+          <button type="button" className="btn btn--secondary btn--small" onClick={onShare} aria-label={`Send a link for ${child.name}`}>Send a link</button>
         </div>
       </div>
       {shown && <div id={id}><Tries child={child} onReview={onReview} /></div>}
@@ -59,7 +58,7 @@ function AddDialog({ taken, onClose, onAdded }: { taken: string[]; onClose: () =
     e.preventDefault()
     const data = new FormData(e.currentTarget)
     const value = String(data.get('name')).trim()
-    const problem = !value ? 'Enter a first name or a nickname.'
+    const problem = !value ? 'Enter a nickname for this child.'
       : taken.includes(value.toLowerCase()) ? `You already have a child called ${value}. Choose a different nickname.` : ''
     setError(problem)
     if (problem) return name.current!.focus()
@@ -81,7 +80,7 @@ function AddDialog({ taken, onClose, onAdded }: { taken: string[]; onClose: () =
           <input ref={name} id="child-name" name="name" maxLength={24} autoComplete="off" aria-invalid={!!error} aria-describedby="child-help"
             onChange={() => error && setError('')} />
           <small id="child-help" className={error ? 'field__error' : undefined} role={error ? 'alert' : undefined}>
-            {error || 'Please use a first name or a nickname only.'}
+            {error || 'Please use a nickname, and not a full name.'}
           </small>
         </div>
         <fieldset className="choices">
@@ -106,8 +105,7 @@ function AddDialog({ taken, onClose, onAdded }: { taken: string[]; onClose: () =
 }
 
 function Board() {
-  const { status, children, practice } = usePractice()
-  const [resetting, setResetting] = useState(false)
+  const { status, children } = usePractice()
   const [filter, setFilter] = useState(filters[0])
   const [share, setShare] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
@@ -121,14 +119,6 @@ function Board() {
     void review(c.code, f.id)
     setUndo(heardMessage(c, f))
     list.current?.focus({ preventScroll: true })
-  }
-
-  const reset = async () => {
-    setResetting(true)
-    setUndo(null)
-    try { await openDemo('fresh') } catch { /* The old copy is still there, and the page shows it again. */ }
-    await reload()
-    setResetting(false)
   }
 
   let body: ReactNode
@@ -146,8 +136,8 @@ function Board() {
   else if (!children.length) body = (
     <div className="blank">
       <img src="/art/clipboard.webp" alt="" width="256" height="256" />
-      <h2>You have not added a child yet.</h2>
-      <p>Add a first name and a sound, and Trill will make a practice link for you to share.</p>
+      <h2>No one has practised yet.</h2>
+      <p>Add your first child, and Trill will make a practice link for you to send. What the child says will appear here.</p>
       <button type="button" className="btn btn--primary" onClick={() => setAdding(true)}>Add your first child</button>
     </div>
   )
@@ -178,28 +168,15 @@ function Board() {
           <div className="caseload__head">
             <h1 className="section-title">
               {status !== 'ready' || !children.length ? 'This is your caseload.'
+                : children.every((c) => c.lastDays === null) ? 'Nobody has practised yet.'
                 : waiting.length ? `${count(waiting.length)} ${plural(waiting.length, 'child has', 'children have')} tries for you to hear.`
                 : 'You have heard every try.'}
             </h1>
-            {practice.demo && (
-              <p className="caseload__note">
-                This is your own copy of a sample practice. The children and scores are made up{canSpeak && ', and a computer voice reads the sample tries aloud'}.{' '}
-                <button type="button" className="text-btn" onClick={reset} disabled={resetting}>{resetting ? 'Resetting the sample' : 'Reset the sample'}</button>
-              </p>
-            )}
           </div>
           <section aria-labelledby="list-title">
             <h2 id="list-title" className="sr-only" tabIndex={-1} ref={list}>Children</h2>
             {body}
           </section>
-          {practice.demo && <section className="try-self" aria-labelledby="self-title">
-            <img src="/art/mic.webp" alt="" width="256" height="256" />
-            <div>
-              <h2 id="self-title">You can try a session yourself.</h2>
-              <p>Say ten words into your microphone and see what a child sees. The tries that go wrong will appear on this board for an hour.</p>
-            </div>
-            <SplitCta href="/app/practice/try">Try a session</SplitCta>
-          </section>}
         </main>
       </div>
       <HeardToast heard={undo} onClose={() => setUndo(null)} />
@@ -212,6 +189,6 @@ function Board() {
 
 export function Therapist() {
   const { status } = usePractice()
-  useEffect(() => { if (status === 'out') location.replace('/app') }, [status])
+  useEffect(() => { if (status === 'out') location.replace('/app/sign-in') }, [status])
   return <Board />
 }

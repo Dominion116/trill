@@ -3,13 +3,17 @@ import { count } from '../components/caseload'
 import { LegalLinks } from '../components/legal'
 import { Sparkle, SplitCta, vars } from '../components/ui'
 import { api, zone } from '../practice/api'
+import { forgetChild, lastChild } from '../practice/device'
 import { complete, useLoaded } from '../practice/store'
 import { tips, type ChildRecord } from '../practice/words'
 
 export function Parent({ code }: { code: string }) {
-  const [loaded, again] = useLoaded(() => api<{ demo: boolean; child: ChildRecord }>(`/parent/${code}?zone=${encodeURIComponent(zone)}`))
+  const [loaded, again] = useLoaded(() => api<{ temporary: boolean; child: ChildRecord }>(`/parent/${code}?zone=${encodeURIComponent(zone)}`))
   const child = typeof loaded === 'object' ? complete(loaded.child) : undefined
-  const demo = typeof loaded === 'object' && loaded.demo
+  const temporary = typeof loaded === 'object' && loaded.temporary
+  // The child who last practised here may have been deleted since, so the parent starts again at their own page.
+  const gone = loaded === 'missing' && lastChild() === code
+  useEffect(() => { if (gone) { forgetChild(); location.replace('/app/parent') } }, [gone])
   const name = child?.name
   useEffect(() => { document.title = name ? `${name}’s week | Trill` : 'Weekly summary | Trill' }, [name])
   const best = child?.week.reduce((a, b) => (b.said && b.clear / b.said > (a.said && a.clear / a.said) ? b : a))
@@ -20,7 +24,7 @@ export function Parent({ code }: { code: string }) {
           <a className="logo" href="/" aria-label="Trill home page">Trill</a>
           {child && <a className="btn btn--outline" href={`/app/practice/${code}`}>Start practising</a>}
         </div></header>
-        {loaded === 'loading' ? (
+        {loaded === 'loading' || gone ? (
           <main className="wrap caseload"><div role="status" className="skeletons"><p>Trill is opening this summary.</p><span /><span /></div></main>
         ) : loaded === 'error' ? (
           <main className="wrap blank app-missing" role="alert">
@@ -59,7 +63,7 @@ export function Parent({ code }: { code: string }) {
                   </li>
                 ))}
               </ul>
-              <p className="muted">A star means that {child.name} practised that day.{demo && ' This is sample data.'}</p>
+              <p className="muted">A star means that {child.name} practised that day.</p>
             </section>
             <div className="parent__cards">
               <section className="parent__card" style={vars({ '--fill': 'var(--color-orange)' })}>
@@ -77,10 +81,12 @@ export function Parent({ code }: { code: string }) {
               <section className="parent__card" style={vars({ '--fill': 'var(--color-pink)' })}>
                 <img src="/art/headphone.webp" alt="" width="256" height="256" />
                 <h2>The therapist hears the hard words.</h2>
-                <p>Only tries that went wrong are kept for the therapist. They are deleted once heard, or after {demo ? 'an hour in this demo' : '30 days'}.</p>
+                <p>{temporary
+                  ? 'Only tries that went wrong are kept. Everything here is deleted a day after you last use Trill, unless a therapist saves the practice.'
+                  : 'Only tries that went wrong are kept for the therapist. They are deleted once heard, or after 30 days.'}</p>
               </section>
             </div>
-            <section className="try-self">
+            <section className="again">
               <img src="/art/mic.webp" alt="" width="256" height="256" />
               <div>
                 <h2>{child.lastDays === 0 ? `${child.name} has already practised today.` : `${child.name} has not practised today.`}</h2>
