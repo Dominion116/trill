@@ -10,7 +10,7 @@
 ![Node version](https://img.shields.io/badge/Node.js->=24-3c873a?style=flat-square)
 ![TypeScript](https://img.shields.io/badge/TypeScript-blue?style=flat-square&logo=typescript&logoColor=white)
 
-[Open Trill](https://trill-busgz.sprites.app) • [Try it](#try-it-yourself) • [How it works](#how-it-works) • [Privacy](#privacy) • [For developers](#for-developers)
+[Open Trill](https://trill-busgz.sprites.app) • [Watch the video](https://youtu.be/M5f-QtiRy4I) • [Try it](#try-it-yourself) • [How it works](#how-it-works) • [Privacy](#privacy) • [For developers](#for-developers)
 
 ![A practice card shows a ring. Trill heard "wing", gives a tip and offers another try.](./docs/practice.png)
 
